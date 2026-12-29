@@ -174,3 +174,49 @@ fn what_is_known_about_those_present_is_offered() {
     texts.sort_unstable();
     assert_eq!(texts, [VEGETARIAN, "Robin sells meat"]);
 }
+
+#[cfg_attr(any(), bloomery("MUNINN-RECALL-FACT-005"))]
+#[test]
+fn what_replaced_old_words_comes_before_them() {
+    let desk = Desk::new(Level::Open);
+    let say = |text: &str, level| {
+        let entry = NewEntry {
+            by: "p_robin".to_owned(),
+            text: text.to_owned(),
+            origin: None,
+            level: Some(level),
+            at: None,
+            key: None,
+        };
+        let lock = desk.home.lock().expect("the lock");
+        let talk = visit(text, &["p_robin"], Level::KeepLocal);
+        let saved = save(&lock, &talk, vec![entry], at(0)).expect("saved");
+        end(&lock, &talk, at(0)).expect("closed");
+        saved.stored.first().expect("an entry").clone()
+    };
+    let fact = |place: &str, by: Option<&str>| Labels {
+        ev: vec![place.to_owned()],
+        replaced_by: by.map(str::to_owned),
+        ..desk.labels()
+    };
+    let first = say("The gym is on Tuesdays", Level::Open);
+    let second = say("Now Fridays instead", Level::Open);
+    let third = say("Sundays from now on", Level::Private);
+    let ask = |clearance| {
+        let robin = visit("two", &["p_robin"], clearance);
+        let found = desk.recall(&robin, "When is the gym?", Mode::Search);
+        let texts = found.entries.iter().map(|entry| entry.text.clone());
+        texts.collect::<Vec<_>>()
+    };
+    assert_eq!(ask(Level::Private), ["The gym is on Tuesdays"]);
+    // The newest is found over two steps.
+    desk.write(&[
+        ("Tuesdays", fact(&first, Some("f_1"))),
+        ("Fridays", fact(&second, Some("f_2"))),
+        ("Sundays", fact(&third, None)),
+    ]);
+    let newest = ["Sundays from now on", "The gym is on Tuesdays"];
+    assert_eq!(ask(Level::Private), newest);
+    // Whoever may not see it does not learn that there is something.
+    assert_eq!(ask(Level::Open), ["The gym is on Tuesdays"]);
+}

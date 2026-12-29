@@ -74,8 +74,17 @@ impl Index<'_> {
         let evidence = facts.iter().flat_map(|fact| fact.evidence.clone());
         let mut lists = vec![words.iter().map(Hit::place).collect(), evidence.collect()];
         lists.extend(alike.entries);
-        let wanted = join(&lists).into_iter();
-        for place in wanted.filter(|place| !seen.contains(place)) {
+        // What replaced something comes right before it.
+        let mut wanted = Vec::new();
+        for place in join(&lists).into_iter().take(many) {
+            wanted.extend(self.newer(home, visit, &place, mode)?);
+            wanted.push(place);
+        }
+        let mut done = seen.clone();
+        for place in wanted {
+            if !done.insert(place.clone()) {
+                continue;
+            }
             if found.entries.len() == limit {
                 break;
             }

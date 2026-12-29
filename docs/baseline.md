@@ -71,5 +71,33 @@ questions above it gets 27 right as well, but none of the four without an answer
 Recorded on 2026-12-29 with a release build. No language model has filed facts yet. To stay,
 filed facts have to get at least 91 right without a leak, and do no worse than 4 of 8 when
 there is no answer. That margin is an assumed default. It was set against "words and meaning".
-QMD alone is above it, so these questions can hardly show what filed facts add to QMD. That
-needs harder questions, or a test of what search cannot do.
+QMD alone is above it, so
+these questions can hardly show what filed facts add to QMD. The harder set below replaces
+them for that.
+
+# The harder set
+
+One hundred more held-out questions, in `golden-hard`, about what search is bad at. For
+something that changed, the new words have to be listed before the old ones.
+
+| Category | no memory | plain search | offered by itself | words and meaning | QMD |
+| --- | --- | --- | --- | --- | --- |
+| about someone | 0 of 20 | 6 of 20 | 6 of 20 | 11 of 20 | 13 of 20 |
+| easily confused | 0 of 12 | 4 of 12 | 4 of 12 | 8 of 12 | 12 of 12 |
+| no answer | 20 of 20 | 3 of 20 | 3 of 20 | 1 of 20 | 1 of 20 |
+| out of date | 0 of 16 | 0 of 16 | 0 of 16 | 0 of 16 | 0 of 16 |
+| privacy | 8 of 8 | 8 of 8 | 8 of 8 | 8 of 8 | 8 of 8 |
+| several answers | 0 of 8 | 0 of 8 | 0 of 8 | 2 of 8 | 3 of 8 |
+| through a link | 0 of 16 | 7 of 16 | 7 of 16 | 12 of 16 | 13 of 16 |
+| **All** | **28 of 100** | **28 of 100** | **28 of 100** | **42 of 100** | **50 of 100** |
+| Results not needed | 0 % | 91 % | 91 % | 89 % | 85 % |
+| Time, half and 95 % | 0.0 and 0.0 ms | 1.9 and 2.5 ms | 2.0 and 2.8 ms | 12.5 and 17.6 ms | 30.5 and 70.8 ms |
+
+Recorded on 2026-12-29, revision 95253157cc9d, with no leaks. QMD was run once, with the settings
+it already had. Filed facts have to reach 66 here, by a rule that was written down first; see
+[the design](../.bloomery/specs/MUNINN/EVAL/design/facts.md). No language model has filed facts
+yet.
+
+When a question names somebody who is known, every search shows something about them, even if
+the answer was never said. A higher cut-off does not help: in practice it lost more answers than
+it kept quiet about. Saying "I don't know" is left to the agent that reads the results.

@@ -1,0 +1,1102 @@
+# Made-up conversations for the harder held-out questions. Nobody here is real.
+
+[[conversation]]
+at = "2026-01-05T10:00:00Z"
+people = ["a_muninn", "p_robin"]
+session = "mona"
+
+[[conversation.message]]
+by = "p_robin"
+key = "mona1"
+text = "My sister Mona phoned this morning."
+
+[[conversation.message]]
+by = "p_robin"
+key = "mona2"
+text = "She can't eat anything with walnuts in it."
+
+[[conversation.message]]
+by = "p_robin"
+key = "mona3"
+text = "Her birthday is on the third of May."
+
+[[conversation.message]]
+by = "p_robin"
+key = "mona4"
+text = "She takes size 38 in shoes."
+
+[[conversation.message]]
+by = "p_robin"
+key = "mona5"
+text = "She married Erik six years ago."
+
+[[conversation]]
+at = "2026-01-07T10:00:00Z"
+people = ["a_muninn", "p_robin"]
+session = "theo"
+
+[[conversation.message]]
+by = "p_robin"
+key = "theo1"
+text = "I had lunch with my brother Theo."
+
+[[conversation.message]]
+by = "p_robin"
+key = "theo2"
+text = "He can't stand coriander."
+
+[[conversation.message]]
+by = "p_robin"
+key = "theo3"
+text = "His birthday is on the nineteenth of August."
+
+[[conversation.message]]
+by = "p_robin"
+key = "theo4"
+text = "He takes size 45 in boots."
+
+[[conversation.message]]
+by = "p_robin"
+key = "theo5"
+text = "He has started collecting old maps."
+
+[[conversation]]
+at = "2026-01-10T10:00:00Z"
+people = ["a_muninn", "p_robin"]
+session = "erik"
+
+[[conversation.message]]
+by = "p_robin"
+key = "erik1"
+text = "Erik came by to fix the gate."
+
+[[conversation.message]]
+by = "p_robin"
+key = "erik2"
+text = "He breaks out in a rash from penicillin."
+
+[[conversation.message]]
+by = "p_robin"
+key = "erik3"
+text = "He drives a white van for his plumbing jobs."
+
+[[conversation.message]]
+by = "p_robin"
+key = "erik4"
+text = "He was born on the thirtieth of November."
+
+[[conversation]]
+at = "2026-01-12T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "freya"
+
+[[conversation.message]]
+by = "p_sam"
+key = "freya1"
+text = "Freya is back from Norway."
+
+[[conversation.message]]
+by = "p_sam"
+key = "freya2"
+text = "She has gone vegan."
+
+[[conversation.message]]
+by = "p_sam"
+key = "freya3"
+text = "She works nights as a midwife."
+
+[[conversation.message]]
+by = "p_sam"
+key = "freya4"
+text = "Her new flat is on Canal Street, third floor."
+
+[[conversation]]
+at = "2026-01-14T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "otto"
+
+[[conversation.message]]
+by = "p_robin"
+key = "otto1"
+text = "Otto helped me carry the piano."
+
+[[conversation.message]]
+by = "p_robin"
+key = "otto2"
+text = "He only drinks decaf."
+
+[[conversation.message]]
+by = "p_robin"
+key = "otto3"
+text = "He is a tram driver."
+
+[[conversation.message]]
+by = "p_robin"
+key = "otto4"
+text = "His daughter Selma plays handball."
+
+[[conversation.message]]
+by = "p_robin"
+key = "otto5"
+text = "He lives on Birch Lane, next to the pharmacy."
+
+[[conversation]]
+at = "2026-01-16T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "dina"
+
+[[conversation.message]]
+by = "p_sam"
+key = "dina1"
+text = "My sister Dina is thinking of moving here."
+
+[[conversation.message]]
+by = "p_sam"
+key = "dina2"
+text = "She doesn't eat pork."
+
+[[conversation.message]]
+by = "p_sam"
+key = "dina3"
+text = "Her birthday is on the eleventh of February."
+
+[[conversation.message]]
+by = "p_sam"
+key = "dina4"
+text = "She teaches chemistry."
+
+[[conversation.message]]
+by = "p_sam"
+key = "dina5"
+text = "She is terrified of dogs."
+
+[[conversation]]
+at = "2026-01-18T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "karim"
+
+[[conversation.message]]
+by = "p_sam"
+key = "karim1"
+text = "My brother Karim called about the wedding."
+
+[[conversation.message]]
+by = "p_sam"
+key = "karim2"
+text = "He is marrying Joanna in September."
+
+[[conversation.message]]
+by = "p_sam"
+key = "karim3"
+text = "He takes size 43 in shoes."
+
+[[conversation.message]]
+by = "p_sam"
+key = "karim4"
+text = "He gets carsick on winding roads."
+
+[[conversation.message]]
+by = "p_sam"
+key = "karim5"
+text = "He repairs violins for a living."
+
+[[conversation]]
+at = "2026-01-20T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "joanna"
+
+[[conversation.message]]
+by = "p_sam"
+key = "joanna1"
+text = "I finally met Joanna properly."
+
+[[conversation.message]]
+by = "p_sam"
+key = "joanna2"
+text = "She is allergic to cats."
+
+[[conversation.message]]
+by = "p_sam"
+key = "joanna3"
+text = "She grew up in Gdansk."
+
+[[conversation.message]]
+by = "p_sam"
+key = "joanna4"
+text = "She collects vinyl records."
+
+[[conversation]]
+at = "2026-01-22T10:00:00Z"
+people = ["a_muninn", "p_robin"]
+session = "helga"
+
+[[conversation.message]]
+by = "p_robin"
+key = "helga1"
+text = "Mum had her check-up today."
+
+[[conversation.message]]
+by = "p_robin"
+key = "helga2"
+text = "She must cut down on salt."
+
+[[conversation.message]]
+by = "p_robin"
+key = "helga3"
+text = "She was born on the second of July."
+
+[[conversation.message]]
+by = "p_robin"
+key = "helga4"
+text = "Her best friend is called Ruth."
+
+[[conversation]]
+at = "2026-01-23T10:00:00Z"
+people = ["a_muninn", "p_robin"]
+session = "ruth"
+
+[[conversation.message]]
+by = "p_robin"
+key = "ruth1"
+text = "Ruth is driving Mum to the clinic from now on."
+
+[[conversation.message]]
+by = "p_robin"
+key = "ruth2"
+text = "She has an old green Volvo."
+
+[[conversation.message]]
+by = "p_robin"
+key = "ruth3"
+text = "Her number is on the fridge."
+
+[[conversation]]
+at = "2026-01-25T10:00:00Z"
+people = ["a_muninn", "p_robin"]
+session = "bernt"
+
+[[conversation.message]]
+by = "p_robin"
+key = "bernt1"
+text = "I talked to Dad for an hour."
+
+[[conversation.message]]
+by = "p_robin"
+key = "bernt2"
+text = "He has given up smoking."
+
+[[conversation.message]]
+by = "p_robin"
+key = "bernt3"
+text = "He wants a telescope when he retires."
+
+[[conversation.message]]
+by = "p_robin"
+key = "bernt4"
+text = "He can't hear well on the left side."
+
+[[conversation]]
+at = "2026-01-27T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "nils"
+
+[[conversation.message]]
+by = "p_robin"
+key = "nils1"
+text = "We ran into Nils at the market."
+
+[[conversation.message]]
+by = "p_robin"
+key = "nils2"
+text = "He is lactose intolerant."
+
+[[conversation.message]]
+by = "p_robin"
+key = "nils3"
+text = "He plays bass in a wedding band."
+
+[[conversation.message]]
+by = "p_robin"
+key = "nils4"
+text = "He moved to Mill Road last month."
+
+[[conversation]]
+at = "2026-01-29T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "petra"
+
+[[conversation.message]]
+by = "p_sam"
+key = "petra1"
+text = "Petra invited us to her cabin."
+
+[[conversation.message]]
+by = "p_sam"
+key = "petra2"
+text = "She doesn't eat meat, only fish."
+
+[[conversation.message]]
+by = "p_sam"
+key = "petra3"
+text = "She breeds sheepdogs."
+
+[[conversation.message]]
+by = "p_sam"
+key = "petra4"
+text = "Her son Emil started school."
+
+[[conversation]]
+at = "2026-01-31T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "bruno"
+
+[[conversation.message]]
+by = "p_sam"
+key = "bruno1"
+text = "Bruno lost his job at the harbour."
+
+[[conversation.message]]
+by = "p_sam"
+key = "bruno2"
+text = "He is retraining as a baker."
+
+[[conversation.message]]
+by = "p_sam"
+key = "bruno3"
+text = "He is vegetarian these days."
+
+[[conversation.message]]
+by = "p_sam"
+key = "bruno4"
+text = "He borrowed our ladder."
+
+[[conversation]]
+at = "2026-02-02T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "carla"
+
+[[conversation.message]]
+by = "p_robin"
+key = "carla1"
+text = "Carla sent a postcard."
+
+[[conversation.message]]
+by = "p_robin"
+key = "carla2"
+text = "She is spending the winter in Lisbon."
+
+[[conversation.message]]
+by = "p_robin"
+key = "carla3"
+text = "She wants to learn surfing."
+
+[[conversation.message]]
+by = "p_robin"
+key = "carla4"
+text = "Her cat Miso stays with Otto until April."
+
+[[conversation]]
+at = "2026-02-04T10:00:00Z"
+people = ["a_muninn", "p_robin"]
+session = "magda"
+
+[[conversation.message]]
+by = "p_robin"
+key = "magda1"
+text = "I had my yearly review with Magda."
+
+[[conversation.message]]
+by = "p_robin"
+key = "magda2"
+text = "She wants the numbers on Thursdays, not Fridays."
+
+[[conversation.message]]
+by = "p_robin"
+key = "magda3"
+text = "She hates being phoned."
+
+[[conversation.message]]
+by = "p_robin"
+key = "magda4"
+text = "She is off every other Monday."
+
+[[conversation]]
+at = "2026-02-05T10:00:00Z"
+people = ["a_muninn", "p_robin"]
+session = "viktor"
+
+[[conversation.message]]
+by = "p_robin"
+key = "viktor1"
+text = "Viktor shares my office now."
+
+[[conversation.message]]
+by = "p_robin"
+key = "viktor2"
+text = "He is allergic to lilies."
+
+[[conversation.message]]
+by = "p_robin"
+key = "viktor3"
+text = "He has two tickets for the ice hockey final."
+
+[[conversation.message]]
+by = "p_robin"
+key = "viktor4"
+text = "His wife Ines runs the archive."
+
+[[conversation]]
+at = "2026-02-06T10:00:00Z"
+people = ["a_muninn", "p_robin"]
+session = "ines"
+
+[[conversation.message]]
+by = "p_robin"
+key = "ines1"
+text = "I needed a favour from Ines."
+
+[[conversation.message]]
+by = "p_robin"
+key = "ines2"
+text = "She lets people in only before ten."
+
+[[conversation.message]]
+by = "p_robin"
+key = "ines3"
+text = "She likes to be paid in liquorice."
+
+[[conversation]]
+at = "2026-02-08T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "falk"
+
+[[conversation.message]]
+by = "p_sam"
+key = "falk1"
+text = "Mrs Falk upstairs broke her hip."
+
+[[conversation.message]]
+by = "p_sam"
+key = "falk2"
+text = "She needs someone to water her orchids."
+
+[[conversation.message]]
+by = "p_sam"
+key = "falk3"
+text = "Her nephew Gustav has the spare key."
+
+[[conversation]]
+at = "2026-02-09T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "gustav"
+
+[[conversation.message]]
+by = "p_sam"
+key = "gustav1"
+text = "I rang Gustav about it."
+
+[[conversation.message]]
+by = "p_sam"
+key = "gustav2"
+text = "He only answers after six."
+
+[[conversation.message]]
+by = "p_sam"
+key = "gustav3"
+text = "He works at the lighthouse museum."
+
+[[conversation]]
+at = "2026-02-11T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "yusuf"
+
+[[conversation.message]]
+by = "p_sam"
+key = "yusuf1"
+text = "My cousin Yusuf passed his exams."
+
+[[conversation.message]]
+by = "p_sam"
+key = "yusuf2"
+text = "He will train as a pilot in Cadiz."
+
+[[conversation.message]]
+by = "p_sam"
+key = "yusuf3"
+text = "He can't have gluten."
+
+[[conversation.message]]
+by = "p_sam"
+key = "yusuf4"
+text = "His birthday is on the sixth of October."
+
+[[conversation]]
+at = "2026-02-13T10:00:00Z"
+people = ["a_muninn", "p_sam"]
+session = "tomas"
+
+[[conversation.message]]
+by = "p_sam"
+key = "tomas1"
+text = "Tomas is the new head of our department."
+
+[[conversation.message]]
+by = "p_sam"
+key = "tomas2"
+text = "He expects everyone at nine sharp."
+
+[[conversation.message]]
+by = "p_sam"
+key = "tomas3"
+text = "He used to be a judge."
+
+[[conversation]]
+at = "2026-02-15T10:00:00Z"
+people = ["a_muninn", "p_robin"]
+session = "kids"
+
+[[conversation.message]]
+by = "p_robin"
+key = "kids1"
+text = "Mona brought the children, Liv and Jonas."
+
+[[conversation.message]]
+by = "p_robin"
+key = "kids2"
+text = "Liv is nine and mad about beetles."
+
+[[conversation.message]]
+by = "p_robin"
+key = "kids3"
+text = "Jonas is five and refuses to wear green."
+
+[[conversation.message]]
+by = "p_robin"
+key = "kids4"
+text = "They both sleep with the light on."
+
+[[conversation]]
+at = "2026-01-08T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "garage1"
+
+[[conversation.message]]
+by = "p_sam"
+key = "garage1"
+text = "The bikes are in the garage behind the skis."
+
+[[conversation.message]]
+by = "p_robin"
+key = "garage2"
+text = "The garage door code sheet hangs inside the meter cupboard."
+
+[[conversation.message]]
+by = "p_sam"
+key = "garage3"
+text = "We pay sixty a month for the garage."
+
+[[conversation]]
+at = "2026-01-11T10:00:00Z"
+people = ["a_muninn", "p_robin"]
+session = "gym1"
+
+[[conversation.message]]
+by = "p_robin"
+key = "gym1"
+text = "I go to the gym on Tuesdays and Fridays."
+
+[[conversation.message]]
+by = "p_robin"
+key = "gym2"
+text = "My gym membership costs 39 a month."
+
+[[conversation.message]]
+by = "p_robin"
+key = "gym3"
+text = "My trainer at the gym is called Lennart."
+
+[[conversation]]
+at = "2026-01-13T10:00:00Z"
+people = ["a_muninn", "p_robin"]
+session = "dentist1"
+
+[[conversation.message]]
+by = "p_robin"
+key = "dentist1"
+text = "My dentist is Dr Holm on Station Road."
+
+[[conversation.message]]
+by = "p_robin"
+key = "dentist2"
+text = "My next dentist appointment is on the fourth of March at two."
+
+[[conversation]]
+at = "2026-01-15T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "phone1"
+
+[[conversation.message]]
+by = "p_robin"
+key = "phone1"
+text = "Our phone company is Telmo and we pay 45 a month."
+
+[[conversation.message]]
+by = "p_sam"
+key = "phone2"
+text = "My ringtone is an owl."
+
+[[conversation]]
+at = "2026-01-17T10:00:00Z"
+people = ["a_muninn", "p_sam"]
+session = "choir1"
+
+[[conversation.message]]
+by = "p_sam"
+key = "choir1"
+text = "My choir rehearses on Mondays at seven in the church hall."
+
+[[conversation.message]]
+by = "p_sam"
+key = "choir2"
+text = "I sing alto in the choir."
+
+[[conversation]]
+at = "2026-01-19T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "trip1"
+
+[[conversation.message]]
+by = "p_robin"
+key = "trip1"
+text = "Our summer trip will be to Scotland by train."
+
+[[conversation.message]]
+by = "p_sam"
+key = "trip2"
+text = "For the summer trip we have put aside 1800."
+
+[[conversation.message]]
+by = "p_robin"
+key = "trip3"
+text = "The summer trip starts on the twelfth of July."
+
+[[conversation]]
+at = "2026-01-21T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "car1"
+
+[[conversation.message]]
+by = "p_sam"
+key = "car1"
+text = "Our car is a blue Fiat Panda."
+
+[[conversation.message]]
+by = "p_robin"
+key = "car2"
+text = "The car goes to the garage of Hansen for repairs."
+
+[[conversation.message]]
+by = "p_sam"
+key = "car3"
+text = "The parking permit for the car is number 118."
+
+[[conversation]]
+at = "2026-01-24T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "boiler1"
+
+[[conversation.message]]
+by = "p_robin"
+key = "boiler1"
+text = "The boiler is serviced by a man called Pettersson."
+
+[[conversation.message]]
+by = "p_robin"
+key = "boiler2"
+text = "The heating goes on at six and off at ten."
+
+[[conversation]]
+at = "2026-01-28T10:00:00Z"
+people = ["a_muninn", "p_sam"]
+session = "work1"
+
+[[conversation.message]]
+by = "p_sam"
+key = "work1"
+text = "I work at the city theatre, building the sets."
+
+[[conversation.message]]
+by = "p_sam"
+key = "work2"
+text = "I leave work at four."
+
+[[conversation]]
+at = "2026-02-01T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "allot1"
+
+[[conversation.message]]
+by = "p_robin"
+key = "allot1"
+text = "On the allotment we grow potatoes and leeks."
+
+[[conversation.message]]
+by = "p_sam"
+key = "allot2"
+text = "We share the allotment shed with a man called Rolf."
+
+[[conversation]]
+at = "2026-03-02T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "garage4"
+
+[[conversation.message]]
+by = "p_sam"
+key = "garage4"
+text = "I moved the bikes, they are in the cellar now."
+
+[[conversation.message]]
+by = "p_robin"
+key = "garage5"
+text = "The landlord wants 75 from March on, for the same space."
+
+[[conversation]]
+at = "2026-03-05T10:00:00Z"
+people = ["a_muninn", "p_robin"]
+session = "gym4"
+
+[[conversation.message]]
+by = "p_robin"
+key = "gym4"
+text = "Tuesdays don't work any more, I train on Wednesdays and Saturdays instead."
+
+[[conversation.message]]
+by = "p_robin"
+key = "gym5"
+text = "Lennart left, so Ayla trains me."
+
+[[conversation]]
+at = "2026-02-25T10:00:00Z"
+people = ["a_muninn", "p_robin"]
+session = "dentist3"
+
+[[conversation.message]]
+by = "p_robin"
+key = "dentist3"
+text = "They had to move my check-up on the teeth to the ninth of April, half past eight."
+
+[[conversation.message]]
+by = "p_robin"
+key = "dentist4"
+text = "Dr Holm has retired, and Dr Sund took over."
+
+[[conversation]]
+at = "2026-03-09T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "phone3"
+
+[[conversation.message]]
+by = "p_robin"
+key = "phone3"
+text = "We switched from Telmo to Nordcall, it is only 28."
+
+[[conversation]]
+at = "2026-03-11T10:00:00Z"
+people = ["a_muninn", "p_sam"]
+session = "choir3"
+
+[[conversation.message]]
+by = "p_sam"
+key = "choir3"
+text = "The church hall is being painted, so we sing in the school until summer."
+
+[[conversation.message]]
+by = "p_sam"
+key = "choir4"
+text = "From this week we meet on Thursdays."
+
+[[conversation]]
+at = "2026-03-14T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "trip4"
+
+[[conversation.message]]
+by = "p_robin"
+key = "trip4"
+text = "Scotland is off, we are going to Slovenia instead."
+
+[[conversation.message]]
+by = "p_sam"
+key = "trip5"
+text = "We have 2300 set aside for it by now."
+
+[[conversation.message]]
+by = "p_robin"
+key = "trip6"
+text = "We can only leave on the nineteenth."
+
+[[conversation]]
+at = "2026-03-17T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "car4"
+
+[[conversation.message]]
+by = "p_sam"
+key = "car4"
+text = "We sold the Panda and bought a red Kia."
+
+[[conversation.message]]
+by = "p_robin"
+key = "car5"
+text = "Hansen closed down, so we take it to Bergs."
+
+[[conversation]]
+at = "2026-03-19T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "boiler3"
+
+[[conversation.message]]
+by = "p_robin"
+key = "boiler3"
+text = "Pettersson moved away. A woman called Lund looks after it now."
+
+[[conversation.message]]
+by = "p_robin"
+key = "boiler4"
+text = "I set it to start at half past five."
+
+[[conversation]]
+at = "2026-03-21T10:00:00Z"
+people = ["a_muninn", "p_sam"]
+session = "work3"
+
+[[conversation.message]]
+by = "p_sam"
+key = "work3"
+text = "I handed in my notice at the theatre. In April I start at the film museum."
+
+[[conversation]]
+at = "2026-03-23T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "allot3"
+
+[[conversation.message]]
+by = "p_sam"
+key = "allot3"
+text = "Rolf gave up his plot, so we share with two students."
+
+[[conversation.message]]
+by = "p_robin"
+key = "allot4"
+text = "No more leeks. We put in beans."
+
+[[conversation]]
+at = "2026-02-17T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "house"
+
+[[conversation.message]]
+by = "p_robin"
+key = "house1"
+text = "The stopcock is under the kitchen sink."
+
+[[conversation.message]]
+by = "p_sam"
+key = "house2"
+text = "The spare bulbs are in the blue tin."
+
+[[conversation.message]]
+by = "p_robin"
+key = "house3"
+text = "The window in the bathroom sticks when it rains."
+
+[[conversation.message]]
+by = "p_sam"
+key = "house4"
+text = "Bins go out on Wednesday evening."
+
+[[conversation.message]]
+by = "p_robin"
+key = "house5"
+text = "The rug was a present from Freya."
+
+[[conversation]]
+at = "2026-02-19T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "food"
+
+[[conversation.message]]
+by = "p_sam"
+key = "food1"
+text = "The lentil soup needs cumin and a spoon of vinegar."
+
+[[conversation.message]]
+by = "p_robin"
+key = "food2"
+text = "I burned the rice again."
+
+[[conversation.message]]
+by = "p_sam"
+key = "food3"
+text = "We are out of olive oil."
+
+[[conversation]]
+at = "2026-02-21T10:00:00Z"
+people = ["a_muninn", "p_robin"]
+session = "books"
+
+[[conversation.message]]
+by = "p_robin"
+key = "books1"
+text = "I have finished the novel about the arctic doctor."
+
+[[conversation.message]]
+by = "p_robin"
+key = "books2"
+text = "The library wants the atlas back by the tenth."
+
+[[conversation.message]]
+by = "p_robin"
+key = "books3"
+text = "I can't get through long poems."
+
+[[conversation]]
+at = "2026-02-23T10:00:00Z"
+people = ["a_muninn", "p_robin"]
+session = "money"
+
+[[conversation.message]]
+by = "p_robin"
+key = "money1"
+text = "I lent Viktor fifty."
+
+[[conversation.message]]
+by = "p_robin"
+key = "money2"
+text = "My salary comes on the twenty-fifth."
+
+[[conversation.message]]
+by = "p_robin"
+key = "money3"
+text = "I owe Theo for the concert."
+
+[[conversation]]
+at = "2026-02-26T10:00:00Z"
+people = ["a_muninn", "p_robin"]
+session = "health"
+
+[[conversation.message]]
+by = "p_robin"
+key = "health1"
+text = "My knee hurts on stairs."
+
+[[conversation.message]]
+by = "p_robin"
+key = "health2"
+text = "I take iron in the morning."
+
+[[conversation.message]]
+by = "p_robin"
+key = "health3"
+text = "The optician found nothing wrong."
+
+[[conversation]]
+at = "2026-02-27T10:00:00Z"
+people = ["a_muninn", "p_sam"]
+session = "samhealth"
+
+[[conversation.message]]
+by = "p_sam"
+key = "samh1"
+level = "keep-local"
+text = "I had a hearing test, and it was not good."
+
+[[conversation.message]]
+by = "p_sam"
+key = "samh2"
+text = "I am seeing a counsellor on Fridays."
+
+[[conversation.message]]
+by = "p_sam"
+key = "samh3"
+text = "I dream about falling a lot."
+
+[[conversation]]
+at = "2026-03-01T10:00:00Z"
+people = ["a_muninn", "p_robin"]
+session = "gifts"
+
+[[conversation.message]]
+by = "p_robin"
+key = "gifts1"
+text = "I ordered a kayak for Sam, it is a surprise."
+
+[[conversation.message]]
+by = "p_robin"
+key = "gifts2"
+text = "It is hidden at Theo's place."
+
+[[conversation.message]]
+by = "p_robin"
+key = "gifts3"
+text = "The party for Sam is on the eighth of May, nobody may say a word."
+
+[[conversation]]
+at = "2026-03-03T10:00:00Z"
+people = ["a_muninn", "p_sam"]
+session = "samgift"
+
+[[conversation.message]]
+by = "p_sam"
+key = "samg1"
+text = "I am knitting a jumper for Robin in secret."
+
+[[conversation.message]]
+by = "p_sam"
+key = "samg2"
+text = "I might apply for a job abroad, Robin doesn't know yet."
+
+[[conversation]]
+at = "2026-03-07T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "weekend"
+
+[[conversation.message]]
+by = "p_robin"
+key = "week1"
+text = "We painted the hall yellow."
+
+[[conversation.message]]
+by = "p_sam"
+key = "week2"
+text = "The cinema was sold out."
+
+[[conversation.message]]
+by = "p_robin"
+key = "week3"
+text = "Emil and Selma built a snow fort in our yard."
+
+[[conversation.message]]
+by = "p_sam"
+key = "week4"
+text = "Bruno brought rolls he had baked himself."
+
+[[conversation]]
+at = "2026-03-12T10:00:00Z"
+people = ["a_muninn", "p_robin", "p_sam"]
+session = "garden"
+
+[[conversation.message]]
+by = "p_sam"
+key = "gard1"
+text = "The magpies are nesting in the pear tree."
+
+[[conversation.message]]
+by = "p_robin"
+key = "gard2"
+text = "The hose has a leak near the tap."
+
+[[conversation.message]]
+by = "p_sam"
+key = "gard3"
+text = "The hedge has to be cut before the birds come."

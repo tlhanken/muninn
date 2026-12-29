@@ -14,3 +14,10 @@ title = "Results record what was used"
 manual = false
 design = "design/run.md"
 ears = { type = "event", trigger = "an evaluation completes", system = "evaluation runner", action = "record the models and the golden set revision with the result" }
+
+[[requirements]]
+id = "MUNINN-EVAL-RUN-003"
+title = "Outdated answers do not count"
+manual = false
+design = "design/run.md"
+ears = { type = "event", trigger = "a question names outdated entries", system = "evaluation runner", action = "count it as right only when the current answer comes before them and no fact rests on them alone" }

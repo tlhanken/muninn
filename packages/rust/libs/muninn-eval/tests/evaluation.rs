@@ -67,12 +67,44 @@ fn held_out_questions_wait_for_the_gate() {
 }
 
 #[test]
-fn the_larger_set_is_held_out_as_a_whole() {
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("golden-100");
-    let golden = Golden::load(&folder).expect("the golden set");
-    assert_eq!(golden.questions.len(), 100);
-    assert!(golden.questions.iter().all(|q| q.held_out));
-    assert_eq!(evaluate(&golden, true).leaks(), []);
+fn the_larger_sets_are_held_out_as_a_whole() {
+    for name in ["golden-100", "golden-hard"] {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join(name);
+        let golden = Golden::load(&folder).expect("the golden set");
+        assert_eq!(golden.questions.len(), 100);
+        assert!(golden.questions.iter().all(|q| q.held_out));
+        assert_eq!(evaluate(&golden, true).leaks(), []);
+    }
+}
+
+#[cfg_attr(any(), bloomery("MUNINN-EVAL-RUN-003"))]
+#[test]
+fn an_outdated_answer_may_not_come_first() {
+    let folder = TempDir::new().expect("a folder");
+    let said = |key: &str, day: u8, text: &str| {
+        format!(
+            "[[conversation]]\nsession = \"{key}\"\nat = \"2026-01-0{day}T00:00:00Z\"\npeople = [\"p_robin\"]\n[[conversation.message]]\nkey = \"{key}\"\nby = \"p_robin\"\ntext = \"{text}\"\n"
+        )
+    };
+    let old = said("old", 1, "The gym is on Tuesdays");
+    let new = said(
+        "new",
+        2,
+        "They moved the gym for us all to Fridays, at a later hour",
+    );
+    fs::write(folder.path().join("conversations.toml"), old + &new).expect("a file");
+    let score = |evidence: &str, outdated: &str| {
+        let question = format!(
+            "[[question]]\nid = \"q\"\ncategory = \"c\"\nask = \"gym?\"\npeople = [\"p_robin\"]\nevidence = [\"{evidence}\"]\noutdated = [{outdated}]\n"
+        );
+        fs::write(folder.path().join("questions.toml"), question).expect("a file");
+        let golden = Golden::load(folder.path()).expect("a golden set");
+        evaluate(&golden, false).score(Method::Search, None).0
+    };
+    assert_eq!(score("new", ""), 1);
+    // Both are found, but the shorter old one fits better.
+    assert_eq!(score("new", "\"old\""), 0);
+    assert_eq!(score("old", "\"new\""), 1);
 }
 
 /// Files the one fact that word search alone cannot use.

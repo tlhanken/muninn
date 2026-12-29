@@ -117,7 +117,7 @@ format number are read as version 1: only their links are checked.
 ## Measure it
 
     muninn eval packages/rust/libs/muninn-eval/golden --gate
-    muninn eval packages/rust/libs/muninn-eval/golden-100 --gate --meaning FOLDER --model model.toml
+    muninn eval packages/rust/libs/muninn-eval/golden-hard --gate --qmd FILE --model model.toml
 
 `--qmd FILE` measures QMD, where FILE is a copy of `registry/qmd.toml`.
 `scripts/compare-models.sh` does the second one with three cheap cloud models.

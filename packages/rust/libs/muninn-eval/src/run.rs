@@ -5,7 +5,7 @@ use std::path::Path;
 use std::time::Instant;
 
 use muninn_catalog::catalog;
-use muninn_index::{Engine, Hit, Index, Mode};
+use muninn_index::{Engine, FactHit, Hit, Index, Mode};
 use muninn_meaning::Meaning;
 use muninn_model::Model;
 use muninn_qmd::{Qmd, Settings};
@@ -232,7 +232,13 @@ fn ask(
     let forbidden = forbidden.filter(|key| found.contains(key) || told.contains(key));
     let leaked: Vec<_> = forbidden.cloned().collect();
     let right = if !question.unanswerable {
+        let first = |key| found.iter().position(|found| *found == key);
+        let last = question.evidence.iter().map(first).max().flatten();
+        let old = question.outdated.iter().filter_map(first).min();
         question.evidence.iter().all(|key| found.contains(&key))
+            && old.is_none_or(|old| last.is_some_and(|last| last < old))
+            // A fact that rests only on what is over says that it still holds.
+            && !told_old(question, &facts, keys)
     } else if question.forbidden.is_empty() {
         hits.is_empty()
     } else {
@@ -249,6 +255,14 @@ fn ask(
         results: hits.len(),
         noise: hits.len() - needed.count(),
         microseconds,
+    })
+}
+
+/// Whether a fact is shown that rests on nothing newer than outdated words.
+fn told_old(question: &Question, facts: &[FactHit], keys: &BTreeMap<String, String>) -> bool {
+    facts.iter().any(|fact| {
+        let mut words = fact.evidence.iter().filter_map(|place| keys.get(place));
+        !fact.evidence.is_empty() && words.all(|key| question.outdated.contains(key))
     })
 }
 

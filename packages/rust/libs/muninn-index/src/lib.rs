@@ -27,7 +27,7 @@ pub use recommend::{Item, Recommended, Work};
 
 const FILE: &str = "index.sqlite";
 /// Raise this when a table changes. An index with another number is rebuilt.
-const VERSION: i64 = 4;
+const VERSION: i64 = 5;
 
 const TABLES: &str = "
 CREATE TABLE file (
@@ -57,6 +57,7 @@ CREATE TABLE vector (digest BLOB NOT NULL, numbers BLOB NOT NULL);
 CREATE INDEX vector_digest ON vector (digest);
 CREATE TABLE evidence (fact INTEGER NOT NULL, entry INTEGER NOT NULL);
 CREATE INDEX evidence_fact ON evidence (fact);
+CREATE TABLE replaced (entry TEXT NOT NULL, name TEXT NOT NULL, by TEXT NOT NULL);
 CREATE VIRTUAL TABLE fact_words USING fts5(text, tokenize = 'porter unicode61 remove_diacritics 2');
 CREATE VIRTUAL TABLE words USING fts5(text, tokenize = 'porter unicode61 remove_diacritics 2');
 ";

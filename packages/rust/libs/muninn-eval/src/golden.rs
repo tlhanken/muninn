@@ -69,6 +69,10 @@ pub struct Question {
     /// The messages that answer it.
     #[serde(default)]
     pub evidence: Vec<String>,
+    /// Messages that were true once. What answers the question has to come
+    /// before them.
+    #[serde(default)]
+    pub outdated: Vec<String>,
     /// Messages that must not be found.
     #[serde(default)]
     pub forbidden: Vec<String>,
@@ -134,7 +138,8 @@ impl Golden {
             if question.evidence.is_empty() != question.unanswerable {
                 return refuse("NoEvidence", &question.id);
             }
-            let mut named = question.evidence.iter().chain(&question.forbidden);
+            let named = question.evidence.iter().chain(&question.forbidden);
+            let mut named = named.chain(&question.outdated);
             if let Some(key) = named.find(|key| !keys.contains(key.as_str())) {
                 return refuse("UnknownKey", key);
             }

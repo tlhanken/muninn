@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Files facts from the made-up conversations with three cheap models and writes
-# one report for each. Sends nothing but made-up words. Also fetches the small
-# model for search by meaning, because facts have to add something to that.
+# one report for each. Sends nothing but made-up words. Also installs QMD,
+# because facts have to add something to that. QMD needs Node 22 or later.
+# QMD alone gets 50 of the 100 questions right. Facts have to reach 66, without
+# a leak.
 #
 #   scripts/compare-models.sh [MODEL...]
 #
+# Set MUNINN_QMD to a file like registry/qmd.toml to use a QMD you have.
 # The key is read from ~/.config/muninn/key. Each model stops at 50 cents.
 set -euo pipefail
 
@@ -20,8 +23,12 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$reports"
-meaning=${MUNINN_MEANING:-${XDG_DATA_HOME:-$HOME/.local/share}/muninn/all-MiniLM-L6-v2}
-"$root/scripts/get-meaning-model.sh" "$meaning" >"$work/fetched"
+qmd=${MUNINN_QMD:-}
+if [ -z "$qmd" ]; then
+	qmd=$work/qmd.toml
+	"$root/scripts/get-qmd.sh" >"$work/fetched"
+	grep -E '^(folder|model) = ' "$work/fetched" >"$qmd"
+fi
 
 for model in "$@"; do
 	# These prices count only when a reply does not say what it cost, so they
@@ -40,8 +47,8 @@ require_parameters = true
 TOML
 	report=$reports/$(printf %s "$model" | tr / _).md
 	echo "Asking $model. This can take some minutes."
-	if "$muninn" eval "$root/packages/rust/libs/muninn-eval/golden-100" --gate \
-		--meaning "$meaning" \
+	if "$muninn" eval "$root/packages/rust/libs/muninn-eval/golden-hard" --gate \
+		--qmd "$qmd" \
 		--model "$work/model.toml" >"$work/report"; then
 		mv "$work/report" "$report"
 		grep -E '^- (Facts|Leaks)|^\| Category|\*\*All\*\*' "$report"

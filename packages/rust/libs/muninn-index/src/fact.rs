@@ -114,6 +114,25 @@ impl Index<'_> {
             .pop())
     }
 
+    /// Where the facts come from that replaced what an entry says, as far as
+    /// this conversation may see them.
+    pub(crate) fn newer(
+        &self,
+        home: &Locked<'_>,
+        visit: &Visit,
+        place: &str,
+        mode: Mode,
+    ) -> Result<Vec<String>> {
+        let by = "entry.name IN (
+            WITH RECURSIVE newer (name) AS (
+              SELECT by FROM replaced WHERE entry = ?
+              UNION SELECT by FROM replaced JOIN newer USING (name))
+            SELECT name FROM newer)";
+        let by = (by, vec![Value::Text(place.to_owned())]);
+        let facts = self.select(home, visit, mode, "", by, "entry.at DESC", 5)?;
+        Ok(facts.into_iter().flat_map(|fact| fact.evidence).collect())
+    }
+
     /// Selects facts that this conversation may see. The table is called
     /// `entry` here, so that the one access rule fits facts too.
     #[expect(clippy::too_many_arguments, reason = "the parts of one query")]
@@ -187,7 +206,10 @@ fn fact(row: &Row<'_>) -> rusqlite::Result<(i64, FactHit)> {
 /// Reads every page again.
 pub(crate) fn rebuild(connection: &Connection, home: &Home) -> Result<()> {
     connection
-        .execute_batch("DELETE FROM fact; DELETE FROM evidence; DELETE FROM fact_words;")
+        .execute_batch(
+            "DELETE FROM fact; DELETE FROM evidence; DELETE FROM fact_words;
+             DELETE FROM replaced;",
+        )
         .map_err(sql)?;
     for space in home.spaces()? {
         // A page that cannot be read must not stop the search.
@@ -290,7 +312,15 @@ impl Place<'_> {
         target: Option<&str>,
         labels: &Labels,
     ) -> Result<()> {
-        if labels.replaced_by.is_some() || labels.flag == Some(Flag::Suppressed) {
+        if labels.flag == Some(Flag::Suppressed) {
+            return Ok(());
+        }
+        if let Some(by) = &labels.replaced_by {
+            for entry in &labels.ev {
+                let insert = "INSERT INTO replaced (entry, name, by) VALUES (?1, ?2, ?3)";
+                let values = params![entry, id, by];
+                connection.execute(insert, values).map_err(sql)?;
+            }
             return Ok(());
         }
         let (evidence, at, level) = self.evidence(connection, labels)?;

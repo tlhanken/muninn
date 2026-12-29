@@ -28,3 +28,10 @@ title = "Old facts stay in History"
 manual = false
 design = "design/fact.md"
 ears = { type = "ubiquitous", system = "recall", action = "leave out facts that were replaced or suppressed" }
+
+[[requirements]]
+id = "MUNINN-RECALL-FACT-005"
+title = "What is new comes first"
+manual = false
+design = "design/fact.md"
+ears = { type = "event", trigger = "a question finds words whose fact was replaced", system = "recall", action = "put the words behind the newer fact right before them, if the people present may see that fact" }
