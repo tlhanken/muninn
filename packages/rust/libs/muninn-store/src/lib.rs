@@ -1,0 +1,32 @@
+//! Keeps conversations in plain files, one Git repository per space.
+//!
+//! A [`Home`] is a folder that holds everything Muninn knows:
+//!
+//! - `registry/people.toml` names every person and agent.
+//! - `spaces/NAME/` holds what one exact set of people may know.
+//!
+//! Every change takes the home's lock, so several programs may use it at once.
+
+mod backup;
+mod check;
+mod error;
+mod git;
+mod home;
+mod import;
+mod purge;
+mod recall;
+mod save;
+mod secret;
+mod session;
+mod space;
+
+pub use backup::{Drill, backup, backups, compare, restore};
+pub use check::{Problem, verify};
+pub use error::{Error, Result};
+pub use home::{Home, Locked, Person};
+pub use import::{Imported, import};
+pub use purge::{Purged, purge};
+pub use recall::{Recalled, log_recall};
+pub use save::{EPISODE_GAP, NewEntry, Saved, confirm, end, save, settle};
+pub use session::Visit;
+pub use space::{Member, Space};

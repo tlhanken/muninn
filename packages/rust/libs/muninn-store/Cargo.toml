@@ -1,0 +1,21 @@
+[dependencies]
+gix = { workspace = true }
+muninn-format = { workspace = true }
+muninn-vocab = { workspace = true }
+serde = { workspace = true }
+sha2 = { workspace = true }
+toml = { workspace = true }
+
+[dev-dependencies]
+gix = { workspace = true }
+tempfile = { workspace = true }
+
+[lints]
+workspace = true
+
+[package]
+description = "Keeps conversations in plain files, one Git repository per space"
+edition.workspace = true
+license.workspace = true
+name = "muninn-store"
+version.workspace = true

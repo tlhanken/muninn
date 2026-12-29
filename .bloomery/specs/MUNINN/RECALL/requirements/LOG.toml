@@ -1,0 +1,9 @@
+schema_version = 1
+group = "LOG"
+
+[[requirements]]
+id = "MUNINN-RECALL-LOG-001"
+title = "What was shown is written down"
+manual = false
+design = "design/log.md"
+ears = { type = "event", trigger = "entries are shown to a conversation", system = "search", action = "append their identifiers to a plain text log before returning them" }

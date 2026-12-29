@@ -1,0 +1,30 @@
+schema_version = 1
+group = "INTEGRITY"
+
+[[requirements]]
+id = "MUNINN-CARE-INTEGRITY-001"
+title = "Missing entries are named"
+manual = false
+design = "design/integrity.md"
+ears = { type = "unwanted_behavior", trigger = "a stored entry or episode is missing", system = "integrity check", action = "name it" }
+
+[[requirements]]
+id = "MUNINN-CARE-INTEGRITY-002"
+title = "Changed entries are named"
+manual = false
+design = "design/integrity.md"
+ears = { type = "unwanted_behavior", trigger = "the words, speaker or time of an entry changed", system = "integrity check", action = "name the entry" }
+
+[[requirements]]
+id = "MUNINN-CARE-INTEGRITY-003"
+title = "A backup can be restored"
+manual = false
+design = "design/integrity.md"
+ears = { type = "event", trigger = "a backup is restored to an empty folder", system = "restore procedure", action = "reproduce every entry" }
+
+[[requirements]]
+id = "MUNINN-CARE-INTEGRITY-004"
+title = "Backups replace only backups"
+manual = false
+design = "design/integrity.md"
+ears = { type = "unwanted_behavior", trigger = "a backup is aimed at a folder that holds anything else", system = "backup", action = "refuse to write there" }

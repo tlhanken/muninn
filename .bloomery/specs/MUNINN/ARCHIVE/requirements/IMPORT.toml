@@ -1,0 +1,16 @@
+schema_version = 1
+group = "IMPORT"
+
+[[requirements]]
+id = "MUNINN-ARCHIVE-IMPORT-001"
+title = "Imports start untrusted"
+manual = false
+design = "design/import.md"
+ears = { type = "event", trigger = "older notes are imported", system = "importer", action = "store each section as an untrusted private entry" }
+
+[[requirements]]
+id = "MUNINN-ARCHIVE-IMPORT-002"
+title = "Importing again adds nothing"
+manual = false
+design = "design/import.md"
+ears = { type = "event", trigger = "the same notes are imported again", system = "importer", action = "store no second copy and leave the originals unchanged" }

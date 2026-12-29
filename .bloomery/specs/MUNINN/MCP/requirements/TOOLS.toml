@@ -1,0 +1,16 @@
+schema_version = 1
+group = "TOOLS"
+
+[[requirements]]
+id = "MUNINN-MCP-TOOLS-001"
+title = "Agents cannot pose as people"
+manual = false
+design = "design/tools.md"
+ears = { type = "ubiquitous", system = "agent server", action = "mark whatever an agent saves as untrusted words of that agent" }
+
+[[requirements]]
+id = "MUNINN-MCP-TOOLS-002"
+title = "Agents have two tools"
+manual = false
+design = "design/tools.md"
+ears = { type = "ubiquitous", system = "agent server", action = "offer only searching and noting" }

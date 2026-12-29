@@ -3,6 +3,8 @@
 use std::path::{Path, PathBuf};
 use std::{env, fs, process};
 
+use crate::common::run;
+
 const GOOD: &str = "---\nid: p_1\nformat: 1\ntype: person\ntitle: Robin\n---\n\n## Facts\n\n- [f_1] drinks tea {learned:2026-10-18 by:p_1 via:stated conf:high trust:yes ev:ep_1}\n";
 const BROKEN: &str = "---\nid: p_2\nformat: 1\ntype: robot\ntitle: Kim\n---\n\n## Facts\n\n- a loose line\n- [f_2] drinks tea {conf:sure}\n";
 const V1: &str = "---\r\ntitle: Old\r\n---\r\n\r\n```{python}\r\n1 + 1\r\n```\r\nSee [[Robin]]";
@@ -29,10 +31,9 @@ impl Drop for Folder {
 }
 
 fn check(folder: &Path) -> (u8, String) {
-    let (mut out, mut err) = (Vec::new(), Vec::new());
     let folder = folder.to_str().expect("a UTF-8 path");
-    let status = muninn::run(&["check", folder], &mut out, &mut err).expect("output");
-    (status, String::from_utf8(out).expect("text"))
+    let (status, out, _) = run(&["check", folder], "");
+    (status, out)
 }
 
 #[cfg_attr(any(), bloomery("MUNINN-CHECK-REPORT-001"))]

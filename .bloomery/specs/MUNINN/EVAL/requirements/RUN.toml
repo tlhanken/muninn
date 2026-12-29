@@ -1,0 +1,16 @@
+schema_version = 1
+group = "RUN"
+
+[[requirements]]
+id = "MUNINN-EVAL-RUN-001"
+title = "Scores are reported per category"
+manual = false
+design = "design/run.md"
+ears = { type = "event", trigger = "an evaluation completes", system = "evaluation runner", action = "report the score for each question category" }
+
+[[requirements]]
+id = "MUNINN-EVAL-RUN-002"
+title = "Results record what was used"
+manual = false
+design = "design/run.md"
+ears = { type = "event", trigger = "an evaluation completes", system = "evaluation runner", action = "record the models and the golden set revision with the result" }

@@ -156,7 +156,7 @@ impl fmt::Display for Labels {
 }
 
 /// An ID is one word that can stand inside the braces and brackets.
-pub(crate) fn is_id(text: &str) -> bool {
+pub fn is_id(text: &str) -> bool {
     !text.is_empty()
         && !text
             .chars()

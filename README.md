@@ -4,8 +4,9 @@ Plain-text memory for people and agents. Every fact lives in a Markdown file
 you can read, edit and compare. This branch is version 2, written in Rust.
 Version 1 is on `main`.
 
-Version 2 is at Phase 0: the page format and a command that checks it. It does
-not save conversations, search or run agents yet.
+Version 2 is at Phase 1. It saves conversations word for word, searches them by
+words and connects to agents. It does not pull facts out of conversations yet.
+It has only been used with made-up data, so keep real conversations out for now.
 
 ## A page
 
@@ -31,13 +32,39 @@ not save conversations, search or run agents yet.
 - Links work as in Obsidian and are written once. Sam's page finds this one as
   a backlink.
 
+## A conversation
+
+    ## m_1 p_robin {at:2026-10-18T08:00:00Z source:typed level:private trust:yes sum:…}
+    > drinks tea
+
+Every conversation is saved in the space of exactly the people who heard it. A
+space is a folder and a Git repository of its own. The search index is one file
+that is rebuilt from the folders whenever it is missing.
+
 ## Use it
 
-    muninn check FOLDER   # list problems; never changes a file
-    muninn schema         # print the JSON Schema for extraction
+    export MUNINN_HOME=~/muninn
+    muninn init
+    muninn person p_robin Robin
+    muninn person a_claude Claude
+    muninn search "when is piano" --people p_robin --clearance private
 
-`muninn check` exits with 1 when it finds an error and 2 when it cannot run.
-Pages without a format number are read as version 1: only their links are checked.
+`muninn --help` lists the rest. To give an agent memory tools over the Model
+Context Protocol, start this from the agent's settings:
+
+    muninn mcp --home ~/muninn --people p_robin,a_claude --as a_claude --clearance private
+
+`--people` and `--clearance` decide what the agent can find, and it cannot change
+them. For Hermes, see [integrations/hermes](integrations/hermes/README.md).
+
+`muninn check FOLDER` lists problems in pages and changes nothing. Pages without a
+format number are read as version 1: only their links are checked.
+
+## Measure it
+
+    muninn eval packages/rust/libs/muninn-eval/golden --gate
+
+[docs/baseline.md](docs/baseline.md) holds the result that later layers have to beat.
 
 ## Build it
 

@@ -1,0 +1,16 @@
+schema_version = 1
+group = "RECORD"
+
+[[requirements]]
+id = "MUNINN-ARCHIVE-RECORD-001"
+title = "Episodes name their audience"
+manual = false
+design = "design/record.md"
+ears = { type = "ubiquitous", system = "archive", action = "store everyone present in the header of each episode" }
+
+[[requirements]]
+id = "MUNINN-ARCHIVE-RECORD-002"
+title = "Private is the default level"
+manual = false
+design = "design/record.md"
+ears = { type = "unwanted_behavior", trigger = "an entry arrives without a privacy level", system = "archive", action = "store it as private" }

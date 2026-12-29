@@ -1,0 +1,30 @@
+schema_version = 1
+group = "AUDIENCE"
+
+[[requirements]]
+id = "MUNINN-SPACE-AUDIENCE-001"
+title = "Words go to those who heard them"
+manual = false
+design = "design/audience.md"
+ears = { type = "event", trigger = "an entry is saved", system = "archive", action = "store it in the space whose members are exactly those present" }
+
+[[requirements]]
+id = "MUNINN-SPACE-AUDIENCE-002"
+title = "Each space is a repository"
+manual = false
+design = "design/audience.md"
+ears = { type = "ubiquitous", system = "archive", action = "keep each space in a Git repository of its own" }
+
+[[requirements]]
+id = "MUNINN-SPACE-AUDIENCE-003"
+title = "Everyone present must be a member"
+manual = false
+design = "design/audience.md"
+ears = { type = "ubiquitous", system = "access rule", action = "allow a space to be read only when everyone present is a member" }
+
+[[requirements]]
+id = "MUNINN-SPACE-AUDIENCE-004"
+title = "New members read from then on"
+manual = false
+design = "design/audience.md"
+ears = { type = "event", trigger = "someone joins a space", system = "access rule", action = "let them read only entries from that moment on" }

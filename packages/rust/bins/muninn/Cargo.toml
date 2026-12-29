@@ -1,6 +1,14 @@
 [dependencies]
+muninn-eval = { workspace = true }
 muninn-format = { workspace = true }
+muninn-index = { workspace = true }
+muninn-store = { workspace = true }
 muninn-vocab = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
 
 [lints]
 workspace = true

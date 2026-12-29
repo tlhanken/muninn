@@ -1,0 +1,16 @@
+schema_version = 1
+group = "INDEX"
+
+[[requirements]]
+id = "MUNINN-RECALL-INDEX-001"
+title = "A damaged index is replaced"
+manual = false
+design = "design/index.md"
+ears = { type = "unwanted_behavior", trigger = "the index cannot be read", system = "search", action = "rebuild it and give the same results" }
+
+[[requirements]]
+id = "MUNINN-RECALL-INDEX-002"
+title = "Edits by hand are noticed"
+manual = false
+design = "design/index.md"
+ears = { type = "event", trigger = "a file was changed or removed since the last search", system = "search", action = "use what the file says now" }

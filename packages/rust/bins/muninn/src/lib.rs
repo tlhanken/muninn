@@ -1,32 +1,104 @@
 //! What the `muninn` command does, apart from starting and stopping.
 
+mod args;
 mod check;
+mod commands;
+mod hook;
+mod mcp;
 
-use std::io::{self, Write};
-use std::path::Path;
+use std::io::{self, BufRead, Write};
+use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use muninn_format::Timestamp;
+use muninn_store::Error;
+
+use args::Args;
 
 const USAGE: &str = "\
-Usage:
-  muninn check FOLDER   List what is wrong with the pages in a folder. Changes nothing.
-  muninn schema         Print the JSON Schema that extraction must follow.
+Usage: muninn COMMAND [--home FOLDER]     MUNINN_HOME is used without --home
+
+Set up
+  init                                 Make a new home in an empty folder
+  person ID NAME                       Register p_NAME (a person) or a_NAME (an agent)
+  space NAME ID...                     Make a lasting space, such as a household
+  join SPACE ID                        Let someone read a space from now on
+  import FOLDER --source ID --people ID,ID
+                                       Bring in old notes as untrusted entries
+
+Use
+  search QUESTION --people ID,ID [--clearance LEVEL] [--limit N]
+  confirm ENTRY... --by ID             Mark entries as trusted
+  purge --by ID                        Remove a leaked secret, read from standard input
+  mcp --people ID,ID --as ID [--clearance LEVEL] [--session NAME]
+                                       Serve one agent over standard input and output
+  hook                                 Answer one JSON request from a trusted program
+
+Look after it
+  verify                               Name entries that were lost or changed
+  settle                               Close conversations that ended without a goodbye
+  backup FOLDER                        Copy the home and compare every entry
+  restore BACKUP FOLDER                Turn a backup into a home again
+  ready                                Is it safe to put real conversations in?
+
+Check and measure
+  check FOLDER                         List what is wrong with pages. Changes nothing.
+  schema                               Print the JSON Schema that extraction must follow
+  eval FOLDER [--limit N] [--gate]     Ask the questions in a golden set
 ";
 
-/// Runs one command and returns its exit status: 0 when all is well, 1 when a
-/// check found an error, and 2 when the command could not run.
-pub fn run(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
-    match args {
-        ["check", folder] => check::run(Path::new(folder), out, err),
-        ["schema"] => {
-            writeln!(out, "{:#}", muninn_vocab::extraction_schema())?;
-            Ok(0)
+/// Where a command reads and writes.
+pub struct Streams<'a> {
+    /// What the caller sends.
+    pub input: &'a mut dyn BufRead,
+    /// Results.
+    pub out: &'a mut dyn Write,
+    /// Problems.
+    pub err: &'a mut dyn Write,
+}
+
+/// Why a command stopped.
+enum Failure {
+    /// The output is gone.
+    Output(io::Error),
+    /// The command was not understood.
+    Usage(String),
+    /// Muninn refused or could not do it.
+    Store(Error),
+}
+
+impl From<io::Error> for Failure {
+    fn from(error: io::Error) -> Self {
+        Self::Output(error)
+    }
+}
+
+impl From<Error> for Failure {
+    fn from(error: Error) -> Self {
+        Self::Store(error)
+    }
+}
+
+/// Runs one command and returns its exit status: 0 when all is well, 1 when
+/// it found or met a problem, and 2 when it could not run.
+pub fn run(args: &[String], home: Option<PathBuf>, streams: &mut Streams<'_>) -> io::Result<u8> {
+    let result = Args::parse(args, home).and_then(|args| commands::run(&args, streams));
+    match result {
+        Ok(status) => Ok(status),
+        Err(Failure::Output(error)) => Err(error),
+        Err(Failure::Usage(message)) => {
+            writeln!(streams.err, "{message}\n\n{USAGE}")?;
+            Ok(2)
         }
-        ["help" | "--help" | "-h"] => {
-            out.write_all(USAGE.as_bytes())?;
-            Ok(0)
-        }
-        _ => {
-            err.write_all(USAGE.as_bytes())?;
+        Err(Failure::Store(error)) => {
+            writeln!(streams.err, "{error}")?;
             Ok(2)
         }
     }
+}
+
+fn now() -> Timestamp {
+    let seconds = SystemTime::now().duration_since(UNIX_EPOCH);
+    let seconds = seconds.unwrap_or_default().as_secs();
+    Timestamp::from_unix(i64::try_from(seconds).unwrap_or(i64::MAX))
 }

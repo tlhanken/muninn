@@ -1,0 +1,146 @@
+//! Who is in a conversation, and what its agent has already seen.
+
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::PathBuf;
+
+use muninn_format::Transcript;
+use muninn_vocab::Level;
+use sha2::{Digest, Sha256};
+
+use crate::recall::{self, Recalled};
+use crate::{Error, Home, Result, Space};
+
+/// One conversation as a client describes it.
+#[derive(Clone, Debug)]
+pub struct Visit {
+    /// The client's name for the conversation.
+    pub session: String,
+    /// Everyone present, agents included.
+    pub people: BTreeSet<String>,
+    /// The strictest entries the client's model may read.
+    pub clearance: Level,
+}
+
+impl Visit {
+    pub(crate) fn validate(&self, home: &crate::Locked<'_>) -> Result<()> {
+        if self.session.trim().is_empty() {
+            let message = "a conversation needs a name".to_owned();
+            return Err(Error::Refused("NoSession", message));
+        }
+        if self.people.is_empty() {
+            let message = "a conversation needs someone in it".to_owned();
+            return Err(Error::Refused("NobodyPresent", message));
+        }
+        home.require_known(&self.people)
+    }
+
+    /// A folder name for the conversation. The hash keeps two names apart
+    /// that look alike once unusual characters are gone.
+    pub fn slug(&self) -> String {
+        let plain = |c: char| if c.is_ascii_alphanumeric() { c } else { '-' };
+        let start: String = self.session.chars().take(24).map(plain).collect();
+        let start = start.trim_matches('-').to_lowercase();
+        format!("{start}-{}", short_hash(&self.session))
+    }
+}
+
+pub(crate) fn short_hash(text: &str) -> String {
+    let digest = Sha256::digest(text.as_bytes());
+    digest.iter().take(4).map(|b| format!("{b:02x}")).collect()
+}
+
+/// An episode of the conversation, in whichever space it was written.
+pub(crate) struct Episode {
+    pub(crate) space: Space,
+    pub(crate) path: PathBuf,
+    pub(crate) transcript: Transcript,
+}
+
+/// Everything the conversation has written or been shown so far. It is read
+/// from the files each time, so a restart forgets nothing.
+pub(crate) struct Past {
+    pub(crate) episodes: Vec<Episode>,
+    recalled: Vec<Recalled>,
+}
+
+impl Past {
+    pub(crate) fn read(home: &Home, visit: &Visit) -> Result<Self> {
+        let slug = visit.slug();
+        let mut past = Self {
+            episodes: Vec::new(),
+            recalled: Vec::new(),
+        };
+        for space in home.spaces()? {
+            past.recalled.extend(recall::read(&space, &slug)?);
+            for path in space.transcripts()? {
+                if belongs(&path, &slug) {
+                    let transcript = Space::transcript(&path)?;
+                    past.episodes.push(Episode {
+                        space: space.clone(),
+                        path,
+                        transcript,
+                    });
+                }
+            }
+        }
+        Ok(past)
+    }
+
+    /// Whether an intact entry with this key is already stored.
+    pub(crate) fn has(&self, key: &str) -> bool {
+        let mut entries = self.episodes.iter().flat_map(|e| &e.transcript.entries);
+        entries.any(|r| r.intact && r.entry.key.as_deref() == Some(key))
+    }
+
+    /// The strictest level the agent has been shown.
+    pub(crate) fn level(&self) -> Option<Level> {
+        let entries = self.episodes.iter().flat_map(|e| &e.transcript.entries);
+        let said = entries.map(|r| r.entry.level);
+        said.chain(self.recalled.iter().map(|r| r.level)).max()
+    }
+
+    /// Those present who may know everything the agent has been shown.
+    pub(crate) fn audience(
+        &self,
+        home: &Home,
+        people: &BTreeSet<String>,
+    ) -> Result<BTreeSet<String>> {
+        let spaces = home.spaces()?;
+        let mut audience = people.clone();
+        for episode in &self.episodes {
+            // The people who were there, not those who joined the space later.
+            let there = episode.transcript.people();
+            audience.retain(|id| there.contains(id));
+        }
+        for recalled in &self.recalled {
+            // A space that is gone counts as one that nobody may read.
+            let space = spaces.iter().find(|s| s.name() == recalled.space);
+            audience.retain(|id| space.is_some_and(|s| s.ids().contains(id)));
+        }
+        Ok(audience)
+    }
+}
+
+/// Whether a transcript's folder is named after the conversation. The folder
+/// is the date and the slug, and then a count.
+fn belongs(path: &std::path::Path, slug: &str) -> bool {
+    let folder = path.parent().and_then(|p| p.file_name());
+    let folder = folder.unwrap_or_default().to_string_lossy();
+    let name = folder.get(11..).unwrap_or_default();
+    name.rsplit_once('.').is_some_and(|(name, _)| name == slug)
+}
+
+/// Makes the folder for a new episode and returns the transcript's path.
+pub(crate) fn new_episode(
+    space: &Space,
+    visit: &Visit,
+    date: &str,
+    count: usize,
+) -> Result<PathBuf> {
+    let (year, month) = (&date[..4], &date[5..7]);
+    let folder = space.path().join("episodes").join(year).join(month);
+    let folder = folder.join(format!("{date}-{}.{count}", visit.slug()));
+    fs::create_dir_all(&folder).map_err(Error::io(&folder))?;
+    Ok(folder.join("transcript.md"))
+}

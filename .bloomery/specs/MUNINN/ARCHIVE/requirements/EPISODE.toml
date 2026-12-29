@@ -1,0 +1,23 @@
+schema_version = 1
+group = "EPISODE"
+
+[[requirements]]
+id = "MUNINN-ARCHIVE-EPISODE-001"
+title = "A long break starts an episode"
+manual = false
+design = "design/episode.md"
+ears = { type = "event", trigger = "an entry arrives more than two hours after the last one", system = "archive", action = "start a new episode" }
+
+[[requirements]]
+id = "MUNINN-ARCHIVE-EPISODE-002"
+title = "Someone leaving ends the episode"
+manual = false
+design = "design/episode.md"
+ears = { type = "event", trigger = "someone who was present has left", system = "archive", action = "close the episode they were in" }
+
+[[requirements]]
+id = "MUNINN-ARCHIVE-EPISODE-003"
+title = "Each episode is one commit"
+manual = false
+design = "design/episode.md"
+ears = { type = "event", trigger = "an episode closes", system = "archive", action = "commit it to the repository of its space once" }

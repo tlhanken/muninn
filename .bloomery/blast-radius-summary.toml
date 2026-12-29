@@ -3,10 +3,19 @@ schema_version = 1
 [crates."muninn"]
 rdeps = 0
 
-[crates."muninn-format"]
+[crates."muninn-eval"]
 rdeps = 1
 
-[crates."muninn-vocab"]
+[crates."muninn-format"]
+rdeps = 5
+
+[crates."muninn-index"]
 rdeps = 2
+
+[crates."muninn-store"]
+rdeps = 3
+
+[crates."muninn-vocab"]
+rdeps = 5
 
 # end

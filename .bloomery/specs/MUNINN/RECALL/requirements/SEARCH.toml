@@ -1,0 +1,30 @@
+schema_version = 1
+group = "SEARCH"
+
+[[requirements]]
+id = "MUNINN-RECALL-SEARCH-001"
+title = "Results point to their source"
+manual = false
+design = "design/search.md"
+ears = { type = "event", trigger = "a search returns an entry", system = "search", action = "include the file and line of that entry" }
+
+[[requirements]]
+id = "MUNINN-RECALL-SEARCH-002"
+title = "Untrusted results are marked"
+manual = false
+design = "design/search.md"
+ears = { type = "event", trigger = "a search returns an untrusted entry", system = "search", action = "mark that result as untrusted" }
+
+[[requirements]]
+id = "MUNINN-RECALL-SEARCH-003"
+title = "Only trusted entries are offered"
+manual = false
+design = "design/search.md"
+ears = { type = "ubiquitous", system = "automatic recall", action = "return only trusted entries" }
+
+[[requirements]]
+id = "MUNINN-RECALL-SEARCH-004"
+title = "The index rebuilds from files"
+manual = false
+design = "design/search.md"
+ears = { type = "event", trigger = "the index is missing", system = "search", action = "rebuild it from the files alone" }

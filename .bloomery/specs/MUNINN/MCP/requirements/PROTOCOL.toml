@@ -1,0 +1,16 @@
+schema_version = 1
+group = "PROTOCOL"
+
+[[requirements]]
+id = "MUNINN-MCP-PROTOCOL-001"
+title = "Current clients need no handshake"
+manual = false
+design = "design/protocol.md"
+ears = { type = "event", trigger = "a request names protocol version 2026-07-28", system = "agent server", action = "answer it without an earlier request" }
+
+[[requirements]]
+id = "MUNINN-MCP-PROTOCOL-002"
+title = "Older clients are accepted"
+manual = false
+design = "design/protocol.md"
+ears = { type = "event", trigger = "a client begins with initialize", system = "agent server", action = "agree on a version that begins that way" }

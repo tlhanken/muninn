@@ -1,15 +1,40 @@
 [workspace]
 members = [
   "packages/rust/bins/muninn",
+  "packages/rust/libs/muninn-eval",
   "packages/rust/libs/muninn-format",
+  "packages/rust/libs/muninn-index",
+  "packages/rust/libs/muninn-store",
   "packages/rust/libs/muninn-vocab",
 ]
 resolver = "3"
 
 [workspace.dependencies]
+gix = { default-features = false, features = [
+  "index",
+  "sha1",
+], version = "0.91" }
+muninn-eval = { default-features = false, path = "packages/rust/libs/muninn-eval" }
 muninn-format = { default-features = false, path = "packages/rust/libs/muninn-format" }
+muninn-index = { default-features = false, path = "packages/rust/libs/muninn-index" }
+muninn-store = { default-features = false, path = "packages/rust/libs/muninn-store" }
 muninn-vocab = { default-features = false, path = "packages/rust/libs/muninn-vocab" }
+rusqlite = { default-features = false, features = [
+  "bundled",
+], version = "0.44" }
+serde = { default-features = false, features = [
+  "derive",
+  "std",
+], version = "1" }
 serde_json = { default-features = false, features = ["std"], version = "1" }
+sha2 = { default-features = false, version = "0.11" }
+tempfile = { default-features = false, version = "3" }
+toml = { default-features = false, features = [
+  "display",
+  "parse",
+  "serde",
+  "std",
+], version = "1" }
 
 [workspace.lints.rust]
 missing_docs = "deny"

@@ -1,0 +1,97 @@
+//! Finds what a conversation may know.
+//!
+//! The index is one SQLite file next to the spaces. It holds nothing that the
+//! files do not say, so it can be deleted at any time.
+
+mod access;
+mod query;
+mod sync;
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use muninn_store::{Error, Home, Locked, Result};
+use rusqlite::Connection;
+
+pub use query::{Hit, Mode};
+
+const FILE: &str = "index.sqlite";
+/// Raise this when a table changes. An index with another number is rebuilt.
+const VERSION: i64 = 1;
+
+const TABLES: &str = "
+CREATE TABLE file (
+  path TEXT PRIMARY KEY, space TEXT NOT NULL, size INTEGER NOT NULL, changed TEXT NOT NULL
+) WITHOUT ROWID;
+CREATE TABLE entry (
+  id INTEGER PRIMARY KEY, path TEXT NOT NULL, space TEXT NOT NULL, episode TEXT NOT NULL,
+  session TEXT NOT NULL, number INTEGER NOT NULL, line INTEGER NOT NULL, by TEXT NOT NULL,
+  at INTEGER NOT NULL, origin TEXT NOT NULL, level INTEGER NOT NULL, trust INTEGER NOT NULL
+);
+CREATE INDEX entry_path ON entry (path);
+CREATE VIRTUAL TABLE words USING fts5(text, tokenize = 'porter unicode61 remove_diacritics 2');
+";
+
+/// The search index of one home.
+#[derive(Debug)]
+pub struct Index {
+    connection: Connection,
+}
+
+impl Index {
+    /// Opens the index and brings it up to date with the files. A missing,
+    /// damaged or outdated index is built again.
+    pub fn open(home: &Locked<'_>) -> Result<Self> {
+        let path = file(home);
+        let index = match Self::connect(&path) {
+            Ok(index) => index,
+            Err(_) => {
+                Self::delete(home)?;
+                Self::connect(&path).map_err(sql)?
+            }
+        };
+        match sync::sync(&index.connection, home) {
+            Ok(()) => Ok(index),
+            // Damage can also show only once a page is read.
+            Err(Error::Refused("Index", _)) => {
+                drop(index);
+                Self::delete(home)?;
+                let index = Self::connect(&path).map_err(sql)?;
+                sync::sync(&index.connection, home)?;
+                Ok(index)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Throws the index away.
+    pub fn delete(home: &Locked<'_>) -> Result<()> {
+        for end in ["", "-journal", "-wal", "-shm"] {
+            let path = home.root().join(format!("{FILE}{end}"));
+            if path.exists() {
+                fs::remove_file(&path).map_err(|error| Error::Io(path, error))?;
+            }
+        }
+        Ok(())
+    }
+
+    fn connect(path: &Path) -> rusqlite::Result<Self> {
+        let connection = Connection::open(path)?;
+        let version: i64 = connection.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        if version == 0 {
+            connection.execute_batch(TABLES)?;
+            connection.pragma_update(None, "user_version", VERSION)?;
+        } else if version != VERSION {
+            return Err(rusqlite::Error::InvalidQuery);
+        }
+        Ok(Self { connection })
+    }
+}
+
+fn file(home: &Home) -> PathBuf {
+    home.root().join(FILE)
+}
+
+fn sql(error: rusqlite::Error) -> Error {
+    Error::Refused("Index", error.to_string())
+}

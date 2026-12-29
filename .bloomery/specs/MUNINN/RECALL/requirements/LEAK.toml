@@ -1,0 +1,23 @@
+schema_version = 1
+group = "LEAK"
+
+[[requirements]]
+id = "MUNINN-RECALL-LEAK-001"
+title = "Nothing reaches the wrong people"
+manual = false
+design = "design/leak.md"
+ears = { type = "ubiquitous", system = "search", action = "return only entries from spaces that everyone present may read" }
+
+[[requirements]]
+id = "MUNINN-RECALL-LEAK-002"
+title = "Nothing reaches the wrong model"
+manual = false
+design = "design/leak.md"
+ears = { type = "ubiquitous", system = "search", action = "return only entries whose level the model may read" }
+
+[[requirements]]
+id = "MUNINN-RECALL-LEAK-003"
+title = "Older words stay hidden from new members"
+manual = false
+design = "design/leak.md"
+ears = { type = "event", trigger = "someone present joined a space later", system = "search", action = "leave out what was said there before they joined" }

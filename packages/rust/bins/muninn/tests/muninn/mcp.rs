@@ -1,0 +1,149 @@
+//! What an agent can do with its memory tools, and what it cannot.
+
+use serde_json::{Value, json};
+
+use crate::common::Household;
+
+const SERVE: [&str; 7] = [
+    "mcp",
+    "--people",
+    "p_robin,a_muninn",
+    "--as",
+    "a_muninn",
+    "--clearance",
+    "private",
+];
+
+fn talk(household: &Household, requests: &[Value]) -> Vec<Value> {
+    let input: String = requests
+        .iter()
+        .map(|request| format!("{request}\n"))
+        .collect();
+    let out = household.ok(&SERVE, &input);
+    out.lines()
+        .map(|line| serde_json::from_str(line).expect("JSON"))
+        .collect()
+}
+
+fn request(id: u32, method: &str, mut params: Value) -> Value {
+    params["_meta"] = json!({
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {},
+    });
+    json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})
+}
+
+fn call(id: u32, tool: &str, arguments: Value) -> Value {
+    request(
+        id,
+        "tools/call",
+        json!({"name": tool, "arguments": arguments}),
+    )
+}
+
+fn text(answer: &Value) -> Value {
+    let text = answer["result"]["content"][0]["text"]
+        .as_str()
+        .expect("text");
+    serde_json::from_str(text).unwrap_or_else(|_| json!(text))
+}
+
+#[cfg_attr(any(), bloomery("MUNINN-MCP-PROTOCOL-001"))]
+#[test]
+fn current_clients_need_no_handshake() {
+    let household = Household::new();
+    let mut old = request(3, "tools/list", json!({}));
+    old["params"]["_meta"]["io.modelcontextprotocol/protocolVersion"] = json!("1900-01-01");
+    let answers = talk(
+        &household,
+        &[
+            request(1, "server/discover", json!({})),
+            request(2, "tools/list", json!({})),
+            old,
+            request(4, "resources/list", json!({})),
+        ],
+    );
+    assert_eq!(
+        answers[0]["result"]["supportedVersions"],
+        json!(["2026-07-28"])
+    );
+    assert_eq!(answers[0]["result"]["resultType"], "complete");
+    let tools = answers[1]["result"]["tools"].as_array().expect("tools");
+    let names: Vec<_> = tools.iter().map(|tool| &tool["name"]).collect();
+    assert_eq!(names, ["note", "search"]);
+    assert_eq!(answers[1]["result"]["cacheScope"], "public");
+    assert_eq!(answers[2]["error"]["code"], -32022);
+    assert_eq!(answers[2]["error"]["data"]["requested"], "1900-01-01");
+    assert_eq!(answers[3]["error"]["code"], -32601);
+}
+
+#[cfg_attr(any(), bloomery("MUNINN-MCP-PROTOCOL-002"))]
+#[test]
+fn older_clients_begin_with_a_handshake() {
+    let household = Household::new();
+    let start = |version: &str| {
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {"protocolVersion": version, "capabilities": {}, "clientInfo": {}}})
+    };
+    let answers = talk(
+        &household,
+        &[
+            start("2025-06-18"),
+            json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+            json!({"jsonrpc": "2.0", "id": "two", "method": "ping"}),
+            start("1900-01-01"),
+        ],
+    );
+    assert_eq!(answers.len(), 3);
+    assert_eq!(answers[0]["result"]["protocolVersion"], "2025-06-18");
+    assert_eq!(answers[0]["result"]["serverInfo"]["name"], "muninn");
+    assert_eq!(answers[1]["id"], "two");
+    assert_eq!(answers[2]["result"]["protocolVersion"], "2025-11-25");
+}
+
+#[test]
+fn nonsense_gets_an_error_and_the_server_goes_on() {
+    let household = Household::new();
+    let input = "nonsense\n\n[]\n{\"id\": 5}\n{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"ping\"}\n";
+    let out = household.ok(&SERVE, input);
+    let answers: Vec<Value> = out
+        .lines()
+        .map(|l| serde_json::from_str(l).expect("JSON"))
+        .collect();
+    let codes: Vec<_> = answers
+        .iter()
+        .map(|a| a["error"]["code"].as_i64())
+        .collect();
+    assert_eq!(codes, [Some(-32700), Some(-32600), Some(-32600), None]);
+}
+
+#[cfg_attr(any(), bloomery("MUNINN-MCP-TOOLS-001"))]
+#[cfg_attr(any(), bloomery("MUNINN-MCP-TOOLS-002"))]
+#[test]
+fn an_agent_can_note_and_search_but_not_pose_as_a_person() {
+    let household = Household::new();
+    let answers = talk(
+        &household,
+        &[
+            call(
+                1,
+                "note",
+                json!({"text": "Robin likes kites", "by": "p_robin", "source": "typed"}),
+            ),
+            call(2, "search", json!({"query": "kites"})),
+            call(3, "search", json!({"query": 7})),
+            call(4, "purge", json!({})),
+        ],
+    );
+    let found = &text(&answers[1])["entries"][0];
+    assert_eq!(found["text"], "Robin likes kites");
+    let marks = [&found["by"], &found["source"], &found["trusted"]];
+    assert_eq!(marks, [&json!("a_muninn"), &json!("agent"), &json!(false)]);
+    assert_eq!(answers[2]["error"]["code"], -32602);
+    assert_eq!(answers[3]["error"]["code"], -32602);
+    // The agent is told to pass its own name, and only the starter can.
+    for args in [["--as", "p_robin"], ["--as", "a_other"]] {
+        let command = ["mcp", "--people", "p_robin,a_muninn", args[0], args[1]];
+        assert_eq!(household.run(&command, "").0, 2);
+    }
+}

@@ -81,3 +81,29 @@ words! {
         Suppressed => "suppressed",
     }
 }
+
+words! {
+    /// How a message reached Muninn.
+    Origin {
+        /// Typed by a person who was present.
+        Typed => "typed",
+        /// Pasted by a person, so the words may be someone else's.
+        Pasted => "pasted",
+        /// Returned by a tool.
+        Tool => "tool",
+        /// Written by an agent.
+        Agent => "agent",
+        /// Brought in from older notes or another program.
+        Imported => "imported",
+    }
+}
+
+impl Origin {
+    /// Only typed words are trusted without a person confirming them.
+    pub const fn trust(self) -> Trust {
+        match self {
+            Self::Typed => Trust::Trusted,
+            Self::Pasted | Self::Tool | Self::Agent | Self::Imported => Trust::Untrusted,
+        }
+    }
+}

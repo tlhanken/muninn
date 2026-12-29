@@ -1,0 +1,37 @@
+schema_version = 1
+group = "INTAKE"
+
+[[requirements]]
+id = "MUNINN-ARCHIVE-INTAKE-001"
+title = "Entries are written verbatim"
+manual = false
+design = "design/intake.md"
+ears = { type = "event", trigger = "a client sends an entry", system = "archive", action = "append the entry verbatim to a plain text file" }
+
+[[requirements]]
+id = "MUNINN-ARCHIVE-INTAKE-002"
+title = "A torn write harms nothing else"
+manual = false
+design = "design/intake.md"
+ears = { type = "unwanted_behavior", trigger = "power is lost while an entry is written", system = "archive", action = "keep every acknowledged entry readable and accept the lost entry again" }
+
+[[requirements]]
+id = "MUNINN-ARCHIVE-INTAKE-003"
+title = "Resent entries are stored once"
+manual = false
+design = "design/intake.md"
+ears = { type = "unwanted_behavior", trigger = "an entry arrives with an identifier already stored in its conversation", system = "archive", action = "acknowledge it without storing a second copy" }
+
+[[requirements]]
+id = "MUNINN-ARCHIVE-INTAKE-004"
+title = "Order is preserved"
+manual = false
+design = "design/intake.md"
+ears = { type = "ubiquitous", system = "archive", action = "keep the entries of one conversation in the order they arrived" }
+
+[[requirements]]
+id = "MUNINN-ARCHIVE-INTAKE-005"
+title = "Only those present can speak"
+manual = false
+design = "design/intake.md"
+ears = { type = "unwanted_behavior", trigger = "an entry names a speaker who is not present, or a source that speaker cannot have", system = "archive", action = "refuse the entry" }

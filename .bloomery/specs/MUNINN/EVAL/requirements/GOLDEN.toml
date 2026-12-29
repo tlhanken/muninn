@@ -1,0 +1,30 @@
+schema_version = 1
+group = "GOLDEN"
+
+[[requirements]]
+id = "MUNINN-EVAL-GOLDEN-001"
+title = "Golden questions live in plain files"
+manual = false
+design = "design/golden.md"
+ears = { type = "ubiquitous", system = "golden set", action = "store every question, expected evidence and category in plain text files" }
+
+[[requirements]]
+id = "MUNINN-EVAL-GOLDEN-002"
+title = "Answerable questions cite evidence"
+manual = false
+design = "design/golden.md"
+ears = { type = "ubiquitous", system = "golden set loader", action = "require each answerable question to cite at least one entry" }
+
+[[requirements]]
+id = "MUNINN-EVAL-GOLDEN-003"
+title = "Unanswerable questions are explicit"
+manual = false
+design = "design/golden.md"
+ears = { type = "ubiquitous", system = "golden set loader", action = "accept a question without evidence only when it is marked unanswerable" }
+
+[[requirements]]
+id = "MUNINN-EVAL-GOLDEN-004"
+title = "Held-out questions stay out of tuning runs"
+manual = false
+design = "design/golden.md"
+ears = { type = "event", trigger = "an evaluation runs without the gate option", system = "evaluation runner", action = "exclude every held-out question" }

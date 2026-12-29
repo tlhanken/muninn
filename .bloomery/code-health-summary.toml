@@ -1,12 +1,21 @@
 algorithm_version = 2
 schema_version = 5
-workspace = 9991
+workspace = 9693
 
 [crates."packages/rust/bins/muninn/"]
 floor = 9997
 
+[crates."packages/rust/libs/muninn-eval/"]
+floor = 9874
+
 [crates."packages/rust/libs/muninn-format/"]
-floor = 9990
+floor = 9732
+
+[crates."packages/rust/libs/muninn-index/"]
+floor = 9974
+
+[crates."packages/rust/libs/muninn-store/"]
+floor = 9397
 
 [crates."packages/rust/libs/muninn-vocab/"]
 floor = 9994

@@ -1,0 +1,16 @@
+schema_version = 1
+group = "CARRY"
+
+[[requirements]]
+id = "MUNINN-SPACE-CARRY-001"
+title = "An agent's words stay with those who may know"
+manual = false
+design = "design/carry.md"
+ears = { type = "event", trigger = "an agent speaks after seeing something not everyone present may know", system = "archive", action = "store the agent's words in the space of those who may know it" }
+
+[[requirements]]
+id = "MUNINN-SPACE-CARRY-002"
+title = "An agent's words are as private as what it read"
+manual = false
+design = "design/carry.md"
+ears = { type = "event", trigger = "an agent speaks after seeing a stricter entry", system = "archive", action = "give the agent's words the strictest level it has seen" }

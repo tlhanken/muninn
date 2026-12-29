@@ -1,0 +1,16 @@
+schema_version = 1
+group = "BASELINE"
+
+[[requirements]]
+id = "MUNINN-EVAL-BASELINE-001"
+title = "A no-memory baseline exists"
+manual = false
+design = "design/baseline.md"
+ears = { type = "ubiquitous", system = "evaluation runner", action = "provide a baseline that answers without any recalled memory" }
+
+[[requirements]]
+id = "MUNINN-EVAL-BASELINE-002"
+title = "A plain search baseline exists"
+manual = false
+design = "design/baseline.md"
+ears = { type = "ubiquitous", system = "evaluation runner", action = "provide a baseline that searches the transcripts by words alone" }

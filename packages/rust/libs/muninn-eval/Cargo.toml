@@ -1,0 +1,21 @@
+[dependencies]
+muninn-format = { workspace = true }
+muninn-index = { workspace = true }
+muninn-store = { workspace = true }
+muninn-vocab = { workspace = true }
+serde = { workspace = true }
+sha2 = { workspace = true }
+toml = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
+[lints]
+workspace = true
+
+[package]
+description = "Measures how well Muninn remembers, and whether it leaks"
+edition.workspace = true
+license.workspace = true
+name = "muninn-eval"
+version.workspace = true

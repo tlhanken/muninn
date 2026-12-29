@@ -1,0 +1,117 @@
+//! Secrets are kept out, and removed for good when one gets in.
+
+use std::fs;
+use std::path::Path;
+
+use muninn_store::{backup, confirm, end, purge, verify};
+
+use crate::common::{Household, at, history, said, visit};
+
+#[cfg_attr(any(), bloomery("MUNINN-SECRET-SCAN-001"))]
+#[test]
+fn known_secrets_are_never_written() {
+    let household = Household::new();
+    let talk = visit("chat 1", &["p_robin"]);
+    // Built from parts, so that this file does not look like a leak itself.
+    let github = ["gh", "p_", &"a1B2".repeat(9)].concat();
+    let block = [
+        "-----BEGIN OPENSSH PRIVATE ",
+        "KEY-----\nb3Blb\nAAAA\n-----END OPENSSH PRIVATE KEY-----",
+    ]
+    .concat();
+    let text = format!("use {github}, then\n{block}\nand task-based planning with sk-ill");
+    let saved = household.save(&talk, said("p_robin", &text), 0);
+    assert_eq!(saved.secrets, ["GitHub token", "private key"]);
+    let kept = &household.entries()[0].1.text;
+    assert_eq!(
+        kept,
+        "use [GitHub token removed], then\n[private key removed]\nand task-based planning with sk-ill"
+    );
+}
+
+/// Every file under a folder that contains the words, Git's objects included.
+fn holds(folder: &Path, words: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    for file in fs::read_dir(folder).expect("a folder") {
+        let path = file.expect("a file").path();
+        if path.is_dir() {
+            if path.ends_with(".git") && history(folder).1.contains(words) {
+                found.push(path.display().to_string());
+            }
+            found.extend(holds(&path, words));
+        } else if String::from_utf8_lossy(&fs::read(&path).expect("a file")).contains(words) {
+            found.push(path.display().to_string());
+        }
+    }
+    found
+}
+
+#[cfg_attr(any(), bloomery("MUNINN-SECRET-PURGE-001"))]
+#[cfg_attr(any(), bloomery("MUNINN-SECRET-PURGE-002"))]
+#[test]
+fn a_purge_leaves_no_copy() {
+    let household = Household::new();
+    let copy = household.folder.path().join("copy");
+    let secret = "hunter two\nspans lines";
+    let talk = visit("chat 1", &["p_robin", "a_muninn"]);
+    household.save(&talk, said("p_robin", &format!("the code is {secret}!")), 0);
+    let reply = household
+        .save(&talk, said("a_muninn", "noted: hunter two"), 0)
+        .stored;
+    end(&household.lock(), &talk, at(1)).expect("ended");
+    // A later change means that the history holds two versions.
+    confirm(&household.lock(), &reply, "p_robin", at(2)).expect("confirmed");
+    backup(&household.lock(), &copy, at(3)).expect("a backup");
+    let space = household.spaces().remove(0);
+    let (commits, before) = history(space.path());
+    let sum = household.entries()[0].1.sum();
+    assert!(before.contains(&sum));
+
+    let purged = purge(&household.lock(), secret, "p_robin", at(4)).expect("purged");
+    assert_eq!(
+        (purged.files, purged.backups, purged.unreachable.len()),
+        (1, 1, 0)
+    );
+    // The fingerprint would let someone test a guess.
+    for words in ["spans lines", sum.as_str()] {
+        assert_eq!(holds(household.folder.path(), words), Vec::<String>::new());
+    }
+    let kept: Vec<_> = household
+        .entries()
+        .into_iter()
+        .map(|(_, e)| e.text)
+        .collect();
+    assert_eq!(kept, ["the code is [purged]!", "noted: hunter two"]);
+    let (after, _) = history(space.path());
+    assert_eq!(after, commits + 1);
+    let note = fs::read_to_string(space.path().join("purges.md")).expect("a note");
+    assert_eq!(
+        note,
+        "- 2026-10-18T08:04:00Z p_robin purged a secret from 1 files\n"
+    );
+    assert_eq!(verify(&household.home).expect("checked"), []);
+}
+
+#[test]
+fn a_purge_reaches_old_versions_and_names_what_it_cannot_reach() {
+    let household = Household::new();
+    let talk = visit("chat 1", &["p_robin"]);
+    household.save(&talk, said("p_robin", "hello"), 0);
+    let space = household.spaces().remove(0);
+    let page = space.path().join("notes.md");
+    fs::write(&page, "the word is swordfish").expect("a file");
+    end(&household.lock(), &talk, at(1)).expect("ended");
+    fs::write(&page, "gone").expect("a file");
+    household.save(&talk, said("p_robin", "hello again"), 2);
+    end(&household.lock(), &talk, at(3)).expect("ended");
+    let config = space.path().join(".git/config");
+    let remote = fs::read_to_string(&config).expect("a file") + "[remote \"nas\"]\n\turl = /nas\n";
+    fs::write(&config, remote).expect("a file");
+
+    let purged = purge(&household.lock(), "swordfish", "p_robin", at(4)).expect("purged");
+    assert_eq!(purged.files, 0);
+    assert_eq!(purged.unreachable.len(), 1, "{purged:?}");
+    assert!(!history(space.path()).1.contains("swordfish"));
+    let error = purge(&household.lock(), "tea", "p_robin", at(5)).expect_err("too short");
+    assert_eq!(error.code(), "TooShort");
+}

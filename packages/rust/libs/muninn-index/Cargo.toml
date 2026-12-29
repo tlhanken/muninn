@@ -1,0 +1,18 @@
+[dependencies]
+muninn-format = { workspace = true }
+muninn-store = { workspace = true }
+muninn-vocab = { workspace = true }
+rusqlite = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
+[lints]
+workspace = true
+
+[package]
+description = "Finds what a conversation may know, from an index that can be thrown away"
+edition.workspace = true
+license.workspace = true
+name = "muninn-index"
+version.workspace = true

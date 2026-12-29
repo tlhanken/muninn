@@ -1,0 +1,23 @@
+schema_version = 1
+group = "TRUST"
+
+[[requirements]]
+id = "MUNINN-ARCHIVE-TRUST-001"
+title = "Only typed words are trusted"
+manual = false
+design = "design/trust.md"
+ears = { type = "ubiquitous", system = "trust policy", action = "treat only entries with the typed source as trusted when they arrive" }
+
+[[requirements]]
+id = "MUNINN-ARCHIVE-TRUST-002"
+title = "Long messages count as pasted"
+manual = false
+design = "design/trust.md"
+ears = { type = "event", trigger = "a client that cannot detect pasting sends more than 1000 characters at once", system = "trust policy", action = "record the source as pasted" }
+
+[[requirements]]
+id = "MUNINN-ARCHIVE-TRUST-003"
+title = "A person can confirm an entry"
+manual = false
+design = "design/trust.md"
+ears = { type = "event", trigger = "a person who may read an entry confirms it", system = "trust policy", action = "mark the entry as trusted and record who confirmed it" }

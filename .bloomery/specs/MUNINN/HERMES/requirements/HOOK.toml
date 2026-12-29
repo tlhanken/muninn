@@ -1,0 +1,16 @@
+schema_version = 1
+group = "HOOK"
+
+[[requirements]]
+id = "MUNINN-HERMES-HOOK-001"
+title = "Turns are saved and recalled"
+manual = false
+design = "design/hook.md"
+ears = { type = "event", trigger = "a trusted program sends a request", system = "hook", action = "save the turn once or return the trusted entries that match" }
+
+[[requirements]]
+id = "MUNINN-HERMES-HOOK-002"
+title = "Errors say whether to try again"
+manual = false
+design = "design/hook.md"
+ears = { type = "unwanted_behavior", trigger = "a request fails", system = "hook", action = "say whether sending it again can help" }

@@ -23,7 +23,7 @@ pub enum Format {
 
 /// Something read from one line of a page.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Entry<T> {
+pub struct PageLine<T> {
     /// The line number, counted from 1.
     pub line: usize,
     /// What the line says, or everything wrong with it.
@@ -96,9 +96,14 @@ impl Page {
         self.header.line(name)
     }
 
+    /// A header field that holds a list.
+    pub fn list(&self, name: &str) -> Vec<String> {
+        self.header.list(name)
+    }
+
     /// Other names for this page.
     pub fn aliases(&self) -> Vec<String> {
-        self.header.list("aliases")
+        self.list("aliases")
     }
 
     /// Problems with the page as a whole.
@@ -117,12 +122,12 @@ impl Page {
     }
 
     /// Every line under Facts and History. A v1 page has none.
-    pub fn facts(&self) -> Vec<Entry<Fact>> {
+    pub fn facts(&self) -> Vec<PageLine<Fact>> {
         self.entries(&[FACTS, HISTORY], Fact::parse)
     }
 
     /// Every line under Relations. A v1 page has none.
-    pub fn relations(&self) -> Vec<Entry<RelationLine>> {
+    pub fn relations(&self) -> Vec<PageLine<RelationLine>> {
         self.entries(&[RELATIONS], RelationLine::parse)
     }
 
@@ -191,13 +196,13 @@ impl Page {
         &self,
         names: &[&str],
         parse: fn(&str) -> Result<T, Vec<LineError>>,
-    ) -> Vec<Entry<T>> {
+    ) -> Vec<PageLine<T>> {
         if self.format == Format::V1 {
             return Vec::new();
         }
         let lines = self.section(names).into_iter();
         lines
-            .map(|(index, line)| Entry {
+            .map(|(index, line)| PageLine {
                 line: index + 1,
                 value: parse(line),
             })
