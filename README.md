@@ -117,6 +117,7 @@ The second one files facts with a model first and compares them with the best se
 The workspace uses [Bloomery](https://github.com/actionable-work/bloomery) and Nix.
 
     nix develop
-    bloomery check
+    just build
+    just check
 
 The requirements are in `.bloomery/specs`, and each one names its tests.
