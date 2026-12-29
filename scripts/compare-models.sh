@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Files facts from the made-up conversations with three cheap models and writes
+# one report for each. Sends nothing but made-up words.
+#
+#   scripts/compare-models.sh [MODEL...]
+#
+# The key is read from ~/.config/muninn/key. Each model stops at 50 cents.
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+key=${MUNINN_KEY_FILE:-$HOME/.config/muninn/key}
+address=${MUNINN_ADDRESS:-https://openrouter.ai/api/v1}
+muninn=${MUNINN:-muninn}
+reports=$PWD/muninn-reports
+
+if [ $# -eq 0 ]; then
+	set -- deepseek/deepseek-v4.1-flash-1214 qwen/qwen4-35b-a3b mistralai/mistral-5-flash
+fi
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$reports"
+
+for model in "$@"; do
+	# These prices count only when a reply does not say what it cost, so they
+	# are set high.
+	cat >"$work/model.toml" <<TOML
+address = "$address"
+model = "$model"
+key_file = "$key"
+clearance = "private"
+daily_limit_usd = 0.50
+input_usd = 1.0
+output_usd = 3.0
+
+[extra.provider]
+require_parameters = true
+TOML
+	report=$reports/$(printf %s "$model" | tr / _).md
+	echo "Asking $model. This can take some minutes."
+	if "$muninn" eval "$root/packages/rust/libs/muninn-eval/golden-100" --gate \
+		--model "$work/model.toml" >"$work/report"; then
+		mv "$work/report" "$report"
+		grep -E '^- (Facts|Leaks)|\*\*All\*\*' "$report"
+	elif [ -s "$work/report" ]; then
+		mv "$work/report" "$report"
+		echo "A LEAK was found, see $report"
+	else
+		echo "No result for $model."
+	fi
+done
+echo "The reports are in $reports"

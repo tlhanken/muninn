@@ -39,7 +39,7 @@ say how Muninn does with real ones. Times depend on the computer.
 One hundred held-out questions, in `golden-100`. Many are worded on purpose so that they
 share no words with the answer, which is what word search cannot do.
 
-- Questions: 100, revision 381eb90bc2de
+- Questions: 100, revision b703275112c7
 - Held-out questions: included
 - Results per question: up to 5
 - Answering model: none. Judging model: none

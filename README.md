@@ -97,6 +97,8 @@ format number are read as version 1: only their links are checked.
     muninn eval packages/rust/libs/muninn-eval/golden --gate
     muninn eval packages/rust/libs/muninn-eval/golden-100 --gate --model model.toml
 
+`scripts/compare-models.sh` does the second one with three cheap cloud models.
+
 The second one files facts with a model first and compares them with plain search.
 [docs/baseline.md](docs/baseline.md) holds the results that later layers have to beat.
 
