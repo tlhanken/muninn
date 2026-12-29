@@ -5,13 +5,15 @@ use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use muninn_format::{Entry, Timestamp, Transcript, is_id};
+use muninn_disk::file::{sync_folder, write};
+use muninn_disk::git;
+use muninn_format::is_id;
+use muninn_transcript::{Entry, Timestamp, Transcript};
 use muninn_vocab::{Level, Origin, Trust};
 
-use crate::home::{sync_folder, write};
 use crate::secret::scrub;
 use crate::session::{Past, new_episode, short_hash};
-use crate::{Error, Locked, Result, Space, Visit, git};
+use crate::{Error, Locked, Result, Space, Visit};
 
 /// A break longer than this many seconds starts a new episode.
 pub const EPISODE_GAP: i64 = 2 * 60 * 60;
@@ -154,7 +156,7 @@ pub fn confirm(home: &Locked<'_>, ids: &[String], by: &str, now: Timestamp) -> R
             git::commit(
                 space.path(),
                 &format!("Confirm entries\n\nActor: {by}"),
-                now,
+                now.unix(),
             )?;
         }
     }
@@ -192,13 +194,13 @@ fn close(space: &Space, path: &Path, transcript: &Transcript, now: Timestamp) ->
     append(path, &footer)?;
     let id = transcript.page.field("id").unwrap_or_default();
     let message = format!("Close {id}\n\nOp: episode\nSpace: {}", space.name());
-    git::commit(space.path(), &message, now).map(drop)
+    git::commit(space.path(), &message, now.unix()).map(drop)
 }
 
 /// Adds text to a file and waits until it is on disk.
 fn append(path: &Path, text: &str) -> Result<()> {
     let is_new = !path.exists();
-    let torn = !is_new && !crate::home::read_bytes(path)?.ends_with(b"\n");
+    let torn = !is_new && !muninn_disk::file::read_bytes(path)?.ends_with(b"\n");
     let file = OpenOptions::new().create(true).append(true).open(path);
     let written = file.and_then(|mut file| {
         // A crash can cut the last line short. What follows needs its own line.

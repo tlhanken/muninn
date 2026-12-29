@@ -9,7 +9,6 @@ use std::path::Path;
 use gix::ObjectId;
 use gix::objs::tree::{Entry, EntryKind, EntryMode};
 use gix::objs::{Commit, Tree};
-use muninn_format::Timestamp;
 
 use crate::{Error, Result};
 
@@ -19,11 +18,12 @@ const EMAIL: &str = "muninn@localhost";
 const NEW: &str = ".git-muninn-new";
 const OLD: &str = ".git-muninn-old";
 
-/// Commits the folder as it is now. Returns whether anything had changed.
+/// Commits the folder as it is now. `seconds` is
+/// the time since 1970. Returns whether anything had changed.
 ///
 /// An episode that has gone missing from the folder stays in the history and
 /// in every later commit, so that `verify` can name it and it can be restored.
-pub(crate) fn commit(folder: &Path, message: &str, now: Timestamp) -> Result<bool> {
+pub fn commit(folder: &Path, message: &str, seconds: i64) -> Result<bool> {
     let repo = open(folder)?;
     let head = head(&repo)?;
     let old = head.map(|id| tree_of(&repo, id)).transpose()?;
@@ -31,7 +31,7 @@ pub(crate) fn commit(folder: &Path, message: &str, now: Timestamp) -> Result<boo
     if old == Some(tree) {
         return Ok(false);
     }
-    let time = format!("{} +0000", now.unix());
+    let time = format!("{} +0000", seconds);
     let who = gix::actor::SignatureRef {
         name: NAME.into(),
         email: EMAIL.into(),
@@ -44,7 +44,7 @@ pub(crate) fn commit(folder: &Path, message: &str, now: Timestamp) -> Result<boo
 }
 
 /// The files of the last commit that `wanted` accepts, by path.
-pub(crate) fn committed(
+pub fn committed(
     folder: &Path,
     wanted: impl Fn(&str) -> bool,
 ) -> Result<BTreeMap<String, Vec<u8>>> {
@@ -67,8 +67,8 @@ pub(crate) fn committed(
 }
 
 /// Whether the history has been sent somewhere that a purge cannot reach.
-pub(crate) fn has_remote(folder: &Path) -> Result<bool> {
-    let config = crate::home::read(&folder.join(".git/config"))?;
+pub fn has_remote(folder: &Path) -> Result<bool> {
+    let config = crate::file::read(&folder.join(".git/config"))?;
     Ok(config
         .lines()
         .any(|l| l.trim_start().starts_with("[remote")))
@@ -77,10 +77,7 @@ pub(crate) fn has_remote(folder: &Path) -> Result<bool> {
 /// Rewrites every version of every file, and throws the old history away.
 /// `change` gets a file's path and content, and returns new content if it
 /// differs.
-pub(crate) fn rewrite(
-    folder: &Path,
-    change: impl Fn(&str, &[u8]) -> Option<Vec<u8>>,
-) -> Result<()> {
+pub fn rewrite(folder: &Path, change: impl Fn(&str, &[u8]) -> Option<Vec<u8>>) -> Result<()> {
     let old = open(folder)?;
     let Some(tip) = head(&old)? else {
         return Ok(());
@@ -102,9 +99,9 @@ pub(crate) fn rewrite(
     let branch = scratch.join(".git").join(&name);
     let branches = branch.parent().unwrap_or(&scratch);
     fs::create_dir_all(branches).map_err(Error::io(branches))?;
-    crate::home::write(&branch, format!("{tip}\n").as_bytes())?;
+    crate::file::write(&branch, format!("{tip}\n").as_bytes())?;
     let head = scratch.join(".git/HEAD");
-    crate::home::write(&head, format!("ref: {name}\n").as_bytes())?;
+    crate::file::write(&head, format!("ref: {name}\n").as_bytes())?;
     let config = scratch.join(".git/config");
     fs::copy(folder.join(".git/config"), &config).map_err(Error::io(&config))?;
 
@@ -198,7 +195,7 @@ fn snapshot(
             let tree = snapshot(repo, &file.path(), before.map(|e| e.oid), keep)?;
             (EntryKind::Tree, tree)
         } else if kind.is_file() {
-            let bytes = crate::home::read_bytes(&file.path())?;
+            let bytes = crate::file::read_bytes(&file.path())?;
             let blob = repo.write_blob(bytes).map_err(Error::git)?.detach();
             (EntryKind::Blob, blob)
         } else {

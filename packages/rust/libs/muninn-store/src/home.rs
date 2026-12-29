@@ -2,13 +2,15 @@
 
 use std::collections::BTreeSet;
 use std::fs::{self, File};
-use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use muninn_format::{Timestamp, is_id};
+use muninn_disk::file::{private, read_toml, write, write_toml};
+use muninn_disk::git;
+use muninn_format::is_id;
+use muninn_transcript::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::{Error, Result, Space, git};
+use crate::{Error, Result, Space};
 
 const REGISTRY: &str = "registry";
 const PEOPLE: &str = "registry/people.toml";
@@ -72,7 +74,7 @@ impl Home {
             fs::create_dir(&path).map_err(Error::io(&path))?;
         }
         write(&root.join(PEOPLE), b"")?;
-        git::commit(&root.join(REGISTRY), "Start the registry", now)?;
+        git::commit(&root.join(REGISTRY), "Start the registry", now.unix())?;
         Ok(home)
     }
 
@@ -151,7 +153,11 @@ impl Locked<'_> {
             name: name.to_owned(),
         });
         write_toml(&self.root.join(PEOPLE), &Registry { person })?;
-        git::commit(&self.root.join(REGISTRY), &format!("Register {id}"), now)?;
+        git::commit(
+            &self.root.join(REGISTRY),
+            &format!("Register {id}"),
+            now.unix(),
+        )?;
         Ok(())
     }
 
@@ -202,55 +208,4 @@ impl Locked<'_> {
             None => Ok(()),
         }
     }
-}
-
-pub(crate) fn read(path: &Path) -> Result<String> {
-    fs::read_to_string(path).map_err(Error::io(path))
-}
-
-/// Replaces a file in one step, so a crash leaves either the old or the new.
-pub(crate) fn write(path: &Path, bytes: &[u8]) -> Result<()> {
-    let new = path.with_extension("muninn-new");
-    let result = File::create(&new).and_then(|mut file| {
-        file.write_all(bytes)?;
-        file.sync_all()?;
-        fs::rename(&new, path)
-    });
-    result.map_err(Error::io(path))?;
-    path.parent().map_or(Ok(()), sync_folder)
-}
-
-/// Makes sure that a new or renamed file is still there after a power cut.
-pub(crate) fn sync_folder(folder: &Path) -> Result<()> {
-    let sync = File::open(folder).and_then(|folder| folder.sync_all());
-    sync.map_err(Error::io(folder))
-}
-
-pub(crate) fn read_toml<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
-    toml::from_str(&read(path)?).map_err(|error| {
-        let message = format!("{}: {}", path.display(), error.message());
-        Error::Refused("Unreadable", message)
-    })
-}
-
-pub(crate) fn write_toml(path: &Path, value: &impl Serialize) -> Result<()> {
-    let text =
-        toml::to_string(value).map_err(|error| Error::Refused("Unwritable", error.to_string()))?;
-    write(path, text.as_bytes())
-}
-
-#[cfg(unix)]
-pub(crate) fn private(folder: &Path) -> Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-    let owner_only = fs::Permissions::from_mode(0o700);
-    fs::set_permissions(folder, owner_only).map_err(Error::io(folder))
-}
-
-#[cfg(not(unix))]
-pub(crate) fn private(_: &Path) -> Result<()> {
-    Ok(())
-}
-
-pub(crate) fn read_bytes(path: &Path) -> Result<Vec<u8>> {
-    fs::read(path).map_err(Error::io(path))
 }

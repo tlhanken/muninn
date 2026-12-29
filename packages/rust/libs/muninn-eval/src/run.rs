@@ -4,9 +4,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::time::Instant;
 
-use muninn_format::Timestamp;
 use muninn_index::{Hit, Index, Mode};
 use muninn_store::{Home, NewEntry, Result, Visit, end, save};
+use muninn_transcript::Timestamp;
 
 use crate::{Golden, Question, Report};
 

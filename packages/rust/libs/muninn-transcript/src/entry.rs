@@ -6,11 +6,11 @@
 use std::fmt;
 use std::ops::Range;
 
+use muninn_format::{LineError, Page, PageError, is_id};
 use muninn_vocab::{Level, Origin, Trust};
 use sha2::{Digest, Sha256};
 
-use crate::labels::is_id;
-use crate::{LineError, Page, PageError, Timestamp};
+use crate::Timestamp;
 
 const START: &str = "## m_";
 const CLOSED: &str = "<!-- closed ";

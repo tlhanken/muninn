@@ -4,8 +4,8 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-use muninn_format::Timestamp;
 use muninn_store::{Error, Result};
+use muninn_transcript::Timestamp;
 use muninn_vocab::{Level, Origin};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};

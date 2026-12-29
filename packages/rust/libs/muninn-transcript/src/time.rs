@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use muninn_format::FactDate;
+
 const DAY: i64 = 86_400;
 
 /// A moment, written `2026-10-18T14:02:05Z`.
@@ -23,7 +25,7 @@ impl Timestamp {
     /// Reads `2026-10-18T14:02:05Z`.
     pub fn parse(text: &str) -> Option<Self> {
         let (date, time) = text.strip_suffix('Z')?.split_once('T')?;
-        let date = crate::FactDate::parse(date).filter(|date| !date.is_approximate())?;
+        let date = FactDate::parse(date).filter(|date| !date.is_approximate())?;
         let days = days(date.year().into(), date.month()?.into(), date.day()?.into());
         let mut parts = time.split(':').map(|part| {
             let valid = part.len() == 2 && part.bytes().all(|b| b.is_ascii_digit());

@@ -1,0 +1,14 @@
+[dependencies]
+gix = { workspace = true }
+serde = { workspace = true }
+toml = { workspace = true }
+
+[lints]
+workspace = true
+
+[package]
+description = "Files and history that survive a crash"
+edition.workspace = true
+license.workspace = true
+name = "muninn-disk"
+version.workspace = true

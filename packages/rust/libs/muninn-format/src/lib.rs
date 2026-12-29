@@ -14,8 +14,6 @@ mod labels;
 mod link;
 mod page;
 mod relation;
-mod time;
-mod transcript;
 
 pub use check::{Finding, Severity, check};
 pub use date::FactDate;
@@ -27,5 +25,3 @@ pub use labels::is_id;
 pub use link::{WikiLink, wiki_links};
 pub use page::{CURRENT_FORMAT, Format, Page, PageLine};
 pub use relation::RelationLine;
-pub use time::Timestamp;
-pub use transcript::{Entry, Recorded, Transcript};

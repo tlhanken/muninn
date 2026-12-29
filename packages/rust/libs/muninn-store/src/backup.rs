@@ -4,9 +4,9 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use muninn_format::Timestamp;
+use muninn_disk::file::{private, read, sync_folder, write};
+use muninn_transcript::Timestamp;
 
-use crate::home::{private, read, sync_folder, write};
 use crate::{Error, Home, Locked, Result, Space, save};
 
 /// The list of backups, so that a purge can reach them.

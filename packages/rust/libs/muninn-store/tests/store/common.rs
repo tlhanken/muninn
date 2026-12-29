@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use muninn_format::{Entry, Timestamp};
 use muninn_store::{Home, Locked, NewEntry, Saved, Space, Visit, save};
+use muninn_transcript::{Entry, Timestamp};
 use muninn_vocab::Level;
 use tempfile::TempDir;
 

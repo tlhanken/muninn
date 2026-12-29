@@ -1,7 +1,7 @@
 //! Asks the index a question.
 
-use muninn_format::Timestamp;
 use muninn_store::{Locked, Recalled, Result, Space, Visit, log_recall};
+use muninn_transcript::Timestamp;
 use muninn_vocab::{Level, Origin, Trust};
 use rusqlite::params_from_iter;
 use rusqlite::types::Value;

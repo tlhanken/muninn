@@ -6,10 +6,10 @@
 use std::fs::OpenOptions;
 use std::io::Write;
 
-use muninn_format::Timestamp;
+use muninn_disk::file;
+use muninn_transcript::Timestamp;
 use muninn_vocab::{Level, Trust};
 
-use crate::home;
 use crate::{Error, Locked, Result, Space, Visit};
 
 /// One entry shown to a conversation.
@@ -63,7 +63,7 @@ pub fn log_recall(
 fn read_all(space: &Space, slug: &str) -> Result<String> {
     let path = space.path().join("recall").join(format!("{slug}.md"));
     if path.is_file() {
-        home::read(&path)
+        file::read(&path)
     } else {
         Ok(String::new())
     }

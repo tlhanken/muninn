@@ -1,8 +1,9 @@
 //! Finds entries that were lost or changed.
 
-use muninn_format::{Entry, Transcript};
+use muninn_disk::git;
+use muninn_transcript::{Entry, Transcript};
 
-use crate::{Home, Result, Space, git};
+use crate::{Home, Result, Space};
 
 /// Something wrong with a transcript.
 #[derive(Clone, Debug, Eq, PartialEq)]

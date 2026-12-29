@@ -9,8 +9,6 @@
 
 mod backup;
 mod check;
-mod error;
-mod git;
 mod home;
 mod import;
 mod purge;
@@ -22,9 +20,9 @@ mod space;
 
 pub use backup::{Drill, backup, backups, compare, restore};
 pub use check::{Problem, verify};
-pub use error::{Error, Result};
 pub use home::{Home, Locked, Person};
 pub use import::{Imported, import};
+pub use muninn_disk::{Error, Result};
 pub use purge::{Purged, purge};
 pub use recall::{Recalled, log_recall};
 pub use save::{EPISODE_GAP, NewEntry, Saved, confirm, end, save, settle};

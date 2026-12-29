@@ -18,12 +18,14 @@ pub enum Error {
 }
 
 impl Error {
-    pub(crate) fn io(path: &Path) -> impl FnOnce(io::Error) -> Self {
+    /// Names the file in an input or output error.
+    pub fn io(path: &Path) -> impl FnOnce(io::Error) -> Self {
         let path = path.to_owned();
         move |error| Self::Io(path, error)
     }
 
-    pub(crate) fn git(error: impl fmt::Display) -> Self {
+    /// Wraps an error from Git.
+    pub fn git(error: impl fmt::Display) -> Self {
         Self::Git(error.to_string())
     }
 

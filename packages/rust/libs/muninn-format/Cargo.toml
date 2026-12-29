@@ -1,6 +1,5 @@
 [dependencies]
 muninn-vocab = { workspace = true }
-sha2 = { workspace = true }
 
 [lints]
 workspace = true

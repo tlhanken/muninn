@@ -57,9 +57,9 @@ fn changed_entries_are_named() {
         assert_eq!(codes(&household), [("ChangedEntry", Some(2))], "{from}");
     }
     // Someone who also makes a new fingerprint is caught by the last commit.
-    let transcript = muninn_format::Transcript::parse(&text).expect("a transcript");
+    let transcript = muninn_transcript::Transcript::parse(&text).expect("a transcript");
     let forged = transcript.rewrite(|entry| {
-        (entry.number == 2).then(|| muninn_format::Entry {
+        (entry.number == 2).then(|| muninn_transcript::Entry {
             text: "too".to_owned(),
             ..entry.clone()
         })

@@ -4,11 +4,12 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use muninn_format::{Timestamp, Transcript};
+use muninn_disk::file::{private, read, read_toml, sync_folder, write_toml};
+use muninn_disk::git;
+use muninn_transcript::{Timestamp, Transcript};
 use serde::{Deserialize, Serialize};
 
-use crate::home::{private, read, read_toml, sync_folder, write_toml};
-use crate::{Error, Locked, Result, git};
+use crate::{Error, Locked, Result};
 
 /// A folder and the people who may know what is in it.
 #[derive(Clone, Debug)]
@@ -68,7 +69,7 @@ impl Space {
         fs::create_dir(path).map_err(Error::io(path))?;
         private(path)?;
         write_toml(&path.join(Self::FILE), &Settings { member })?;
-        git::commit(path, "Start the space", now)?;
+        git::commit(path, "Start the space", now.unix())?;
         path.parent().map_or(Ok(()), sync_folder)?;
         Self::open(path)
     }
@@ -139,7 +140,7 @@ impl Locked<'_> {
         });
         let member = space.members.clone();
         write_toml(&space.path.join(Space::FILE), &Settings { member })?;
-        git::commit(&space.path, &format!("Add {id}"), now)?;
+        git::commit(&space.path, &format!("Add {id}"), now.unix())?;
         Ok(space)
     }
 

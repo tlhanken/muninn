@@ -10,8 +10,8 @@ use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use muninn_format::Timestamp;
 use muninn_store::Error;
+use muninn_transcript::Timestamp;
 
 use args::Args;
 

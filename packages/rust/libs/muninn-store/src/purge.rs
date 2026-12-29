@@ -7,11 +7,12 @@ use std::cell::Cell;
 use std::fs;
 use std::path::Path;
 
-use muninn_format::{Entry, Timestamp, Transcript};
+use muninn_disk::file::{read_bytes, write};
+use muninn_disk::git;
+use muninn_transcript::{Entry, Timestamp, Transcript};
 
 use crate::backup::{self, Drill};
-use crate::home::{read_bytes, write};
-use crate::{Error, Locked, Result, git};
+use crate::{Error, Locked, Result};
 
 const MARK: &str = "[purged]";
 
@@ -55,7 +56,11 @@ pub fn purge(home: &Locked<'_>, secret: &str, by: &str, now: Timestamp) -> Resul
             };
             notes.extend(note.as_bytes());
             write(&path, &notes)?;
-            git::commit(&folder, &format!("Purge a secret\n\nActor: {by}"), now)?;
+            git::commit(
+                &folder,
+                &format!("Purge a secret\n\nActor: {by}"),
+                now.unix(),
+            )?;
             if git::has_remote(&folder)? {
                 purged
                     .unreachable

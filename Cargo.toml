@@ -1,10 +1,12 @@
 [workspace]
 members = [
   "packages/rust/bins/muninn",
+  "packages/rust/libs/muninn-disk",
   "packages/rust/libs/muninn-eval",
   "packages/rust/libs/muninn-format",
   "packages/rust/libs/muninn-index",
   "packages/rust/libs/muninn-store",
+  "packages/rust/libs/muninn-transcript",
   "packages/rust/libs/muninn-vocab",
 ]
 resolver = "3"
@@ -14,10 +16,12 @@ gix = { default-features = false, features = [
   "index",
   "sha1",
 ], version = "0.91" }
+muninn-disk = { default-features = false, path = "packages/rust/libs/muninn-disk" }
 muninn-eval = { default-features = false, path = "packages/rust/libs/muninn-eval" }
 muninn-format = { default-features = false, path = "packages/rust/libs/muninn-format" }
 muninn-index = { default-features = false, path = "packages/rust/libs/muninn-index" }
 muninn-store = { default-features = false, path = "packages/rust/libs/muninn-store" }
+muninn-transcript = { default-features = false, path = "packages/rust/libs/muninn-transcript" }
 muninn-vocab = { default-features = false, path = "packages/rust/libs/muninn-vocab" }
 rusqlite = { default-features = false, features = [
   "bundled",

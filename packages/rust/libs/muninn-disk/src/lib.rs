@@ -1,0 +1,10 @@
+//! Files and history that survive a crash.
+//!
+//! Files are replaced in one step, and [`git`] keeps their history without
+//! needing Git to be installed.
+
+mod error;
+pub mod file;
+pub mod git;
+
+pub use error::{Error, Result};

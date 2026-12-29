@@ -6,9 +6,9 @@
 
 use std::collections::BTreeSet;
 
-use muninn_format::Timestamp;
 use muninn_index::{Hit, Index, Mode};
 use muninn_store::{Error, Home, NewEntry, Visit, end, save};
+use muninn_transcript::Timestamp;
 use muninn_vocab::{Level, Origin, Trust};
 use serde::Deserialize;
 use serde_json::{Value, json};

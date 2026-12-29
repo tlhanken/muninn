@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 
-use muninn_format::Transcript;
+use muninn_transcript::Transcript;
 use muninn_vocab::Level;
 use sha2::{Digest, Sha256};
 

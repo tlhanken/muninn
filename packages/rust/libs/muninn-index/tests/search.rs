@@ -3,9 +3,9 @@
 use std::collections::BTreeSet;
 use std::fs;
 
-use muninn_format::Timestamp;
 use muninn_index::{Hit, Index, Mode};
 use muninn_store::{Home, NewEntry, Space, Visit, confirm, end, save};
+use muninn_transcript::Timestamp;
 use muninn_vocab::{Level, Origin, Trust};
 use tempfile::TempDir;
 

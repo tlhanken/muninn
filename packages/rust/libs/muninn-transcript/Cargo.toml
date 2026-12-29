@@ -1,0 +1,14 @@
+[dependencies]
+muninn-format = { workspace = true }
+muninn-vocab = { workspace = true }
+sha2 = { workspace = true }
+
+[lints]
+workspace = true
+
+[package]
+description = "Reads and writes conversations, kept word for word"
+edition.workspace = true
+license.workspace = true
+name = "muninn-transcript"
+version.workspace = true

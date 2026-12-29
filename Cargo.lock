@@ -1124,6 +1124,7 @@ dependencies = [
  "muninn-format",
  "muninn-index",
  "muninn-store",
+ "muninn-transcript",
  "muninn-vocab",
  "serde",
  "serde_json",
@@ -1131,12 +1132,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "muninn-disk"
+version = "0.1.0"
+dependencies = [
+ "gix",
+ "serde",
+ "toml",
+]
+
+[[package]]
 name = "muninn-eval"
 version = "0.1.0"
 dependencies = [
- "muninn-format",
  "muninn-index",
  "muninn-store",
+ "muninn-transcript",
  "muninn-vocab",
  "serde",
  "sha2",
@@ -1149,15 +1159,14 @@ name = "muninn-format"
 version = "0.1.0"
 dependencies = [
  "muninn-vocab",
- "sha2",
 ]
 
 [[package]]
 name = "muninn-index"
 version = "0.1.0"
 dependencies = [
- "muninn-format",
  "muninn-store",
+ "muninn-transcript",
  "muninn-vocab",
  "rusqlite",
  "tempfile",
@@ -1168,12 +1177,22 @@ name = "muninn-store"
 version = "0.1.0"
 dependencies = [
  "gix",
+ "muninn-disk",
  "muninn-format",
+ "muninn-transcript",
  "muninn-vocab",
  "serde",
  "sha2",
  "tempfile",
- "toml",
+]
+
+[[package]]
+name = "muninn-transcript"
+version = "0.1.0"
+dependencies = [
+ "muninn-format",
+ "muninn-vocab",
+ "sha2",
 ]
 
 [[package]]

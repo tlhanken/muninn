@@ -1,7 +1,7 @@
 //! The only place that decides which entries a conversation may see.
 
-use muninn_format::Timestamp;
 use muninn_store::{Home, Result, Visit};
+use muninn_transcript::Timestamp;
 use rusqlite::types::Value;
 
 /// A condition on the `entry` table, with its values.

@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use muninn_format::Timestamp;
+use muninn_transcript::Timestamp;
 use muninn_vocab::{Level, Origin};
 
 use crate::session::short_hash;
@@ -37,7 +37,7 @@ pub fn import(
     files.sort();
     let mut imported = Imported::default();
     for file in files {
-        let bytes = crate::home::read_bytes(&file)?;
+        let bytes = muninn_disk::file::read_bytes(&file)?;
         let Ok(text) = String::from_utf8(bytes) else {
             imported.skipped.push(file);
             continue;
