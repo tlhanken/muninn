@@ -1,0 +1,37 @@
+schema_version = 1
+group = "GATE"
+
+[[requirements]]
+id = "MUNINN-MCP-GATE-001"
+title = "Only Gate is answered"
+manual = false
+design = "design/gate.md"
+ears = { type = "unwanted_behavior", trigger = "someone other than the user of Gate connects", system = "agent server", action = "close the connection without an answer" }
+
+[[requirements]]
+id = "MUNINN-MCP-GATE-002"
+title = "A request needs one clear caller"
+manual = false
+design = "design/gate.md"
+ears = { type = "unwanted_behavior", trigger = "the caller header is missing, repeated, unreadable, of another version or names someone unknown", system = "agent server", action = "refuse the request" }
+
+[[requirements]]
+id = "MUNINN-MCP-GATE-003"
+title = "Each request is judged by itself"
+manual = false
+design = "design/gate.md"
+ears = { type = "ubiquitous", system = "agent server", action = "decide what a request may read only from the caller header of that request" }
+
+[[requirements]]
+id = "MUNINN-MCP-GATE-004"
+title = "An unknown audience gets nothing"
+manual = false
+design = "design/gate.md"
+ears = { type = "unwanted_behavior", trigger = "the caller header names no people", system = "agent server", action = "neither search nor save" }
+
+[[requirements]]
+id = "MUNINN-MCP-GATE-005"
+title = "Headers and body agree"
+manual = false
+design = "design/gate.md"
+ears = { type = "unwanted_behavior", trigger = "the protocol headers do not match the body", system = "agent server", action = "refuse the request" }

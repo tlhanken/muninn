@@ -18,6 +18,8 @@ const VALUES: &[&str] = &[
     "by",
     "as",
     "session",
+    "socket",
+    "gate-user",
 ];
 /// Options that stand alone.
 const SWITCHES: &[&str] = &["gate"];

@@ -10,5 +10,6 @@ description: |
 
 ## Design documents
 
+- [Gate](design/gate.md)
 - [Protocol](design/protocol.md)
 - [Tools](design/tools.md)

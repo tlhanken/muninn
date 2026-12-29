@@ -5,3 +5,4 @@ mod commands;
 mod common;
 mod hook;
 mod mcp;
+mod serve;

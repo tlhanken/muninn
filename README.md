@@ -55,7 +55,9 @@ Context Protocol, start this from the agent's settings:
     muninn mcp --home ~/muninn --people p_robin,a_claude --as a_claude --clearance private
 
 `--people` and `--clearance` decide what the agent can find, and it cannot change
-them. For Hermes, see [integrations/hermes](integrations/hermes/README.md).
+them. `muninn serve` does the same for many agents at once, for a program called
+Gate that vouches for each of them. Gate is not built yet; see
+[its design](.bloomery/specs/MUNINN/MCP/design/gate.md). For Hermes, see [integrations/hermes](integrations/hermes/README.md).
 
 `muninn check FOLDER` lists problems in pages and changes nothing. Pages without a
 format number are read as version 1: only their links are checked.

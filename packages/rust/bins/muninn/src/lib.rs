@@ -3,8 +3,10 @@
 mod args;
 mod check;
 mod commands;
+mod gate;
 mod hook;
 mod mcp;
+mod serve;
 
 use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
@@ -32,6 +34,7 @@ Use
   purge --by ID                        Remove a leaked secret, read from standard input
   mcp --people ID,ID --as ID [--clearance LEVEL] [--session NAME]
                                        Serve one agent over standard input and output
+  serve --socket PATH --gate-user USER Serve every agent that comes through Gate
   hook                                 Answer one JSON request from a trusted program
 
 Look after it

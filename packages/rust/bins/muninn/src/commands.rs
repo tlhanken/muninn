@@ -10,7 +10,7 @@ use muninn_index::{Index, Mode};
 use muninn_store::{self as store, Error, Home};
 
 use crate::args::Args;
-use crate::{Failure, Streams, USAGE, check, hook, mcp, now};
+use crate::{Failure, Streams, USAGE, check, hook, mcp, now, serve};
 
 type Outcome = Result<u8, Failure>;
 
@@ -65,6 +65,7 @@ fn talk(args: &Args, words: &[&str], streams: &mut Streams<'_>) -> Found {
         }
         ["purge"] => purge(args, streams)?,
         ["mcp"] => mcp::serve(args, streams)?,
+        ["serve"] => serve::run(args, streams)?,
         ["hook"] => hook::run(args, streams)?,
         _ => return Ok(None),
     };
@@ -235,7 +236,7 @@ fn ready(args: &Args, out: &mut dyn Write) -> Outcome {
     )?;
     writeln!(
         out,
-        "?    agents reach private spaces only through Gate: not built yet"
+        "?    agents reach private spaces only through Gate: Gate is not built yet"
     )?;
     Ok(u8::from(!(sound && backed_up)))
 }
