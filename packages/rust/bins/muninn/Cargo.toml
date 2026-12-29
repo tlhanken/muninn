@@ -1,0 +1,13 @@
+[dependencies]
+muninn-format = { workspace = true }
+muninn-vocab = { workspace = true }
+
+[lints]
+workspace = true
+
+[package]
+description = "Muninn: plain-text memory for people and agents"
+edition.workspace = true
+license.workspace = true
+name = "muninn"
+version.workspace = true

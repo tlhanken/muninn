@@ -1,0 +1,51 @@
+schema_version = 1
+group = "LABEL"
+
+[[requirements]]
+id = "MUNINN-FORMAT-LABEL-001"
+title = "Three privacy levels"
+manual = false
+design = "design/label.md"
+ears = { type = "unwanted_behavior", trigger = "a fact has a level other than open, private or keep-local", system = "label reader", action = "report an InvalidLevel error" }
+
+[[requirements]]
+id = "MUNINN-FORMAT-LABEL-002"
+title = "Missing level means private"
+manual = false
+design = "design/label.md"
+ears = { type = "unwanted_behavior", trigger = "a fact has no privacy level", system = "label reader", action = "treat the fact as private" }
+
+[[requirements]]
+id = "MUNINN-FORMAT-LABEL-003"
+title = "The strictest level wins"
+manual = false
+design = "design/label.md"
+ears = { type = "event", trigger = "the levels of several pieces of evidence are combined", system = "label reader", action = "return the strictest of those levels" }
+
+[[requirements]]
+id = "MUNINN-FORMAT-LABEL-004"
+title = "Missing trust means untrusted"
+manual = false
+design = "design/label.md"
+ears = { type = "unwanted_behavior", trigger = "a fact has no trust label", system = "label reader", action = "treat the fact as untrusted" }
+
+[[requirements]]
+id = "MUNINN-FORMAT-LABEL-005"
+title = "One untrusted source is enough"
+manual = false
+design = "design/label.md"
+ears = { type = "event", trigger = "the trust of several pieces of evidence is combined", system = "label reader", action = "return untrusted if any of them is untrusted" }
+
+[[requirements]]
+id = "MUNINN-FORMAT-LABEL-006"
+title = "Confidence is one of four words"
+manual = false
+design = "design/label.md"
+ears = { type = "unwanted_behavior", trigger = "a fact has a confidence other than confirmed, high, medium or low", system = "label reader", action = "report an InvalidConfidence error" }
+
+[[requirements]]
+id = "MUNINN-FORMAT-LABEL-007"
+title = "Untrusted facts stop at medium"
+manual = false
+design = "design/label.md"
+ears = { type = "unwanted_behavior", trigger = "an untrusted fact is marked high or confirmed", system = "label reader", action = "report a ConfidenceTooHigh error" }

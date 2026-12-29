@@ -1,0 +1,181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "entities": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "quote": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "person",
+              "agent",
+              "group",
+              "place",
+              "thing",
+              "concept",
+              "event",
+              "episode",
+              "source",
+              "relationship",
+              "procedure",
+              "intention",
+              "schema",
+              "period"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "quote",
+          "type"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "facts": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "about": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "quote": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "since": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "statement": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "via": {
+            "enum": [
+              "stated",
+              "reported",
+              "read",
+              "observed",
+              "inferred"
+            ]
+          }
+        },
+        "required": [
+          "about",
+          "quote",
+          "since",
+          "statement",
+          "until",
+          "via"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "relations": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quote": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "relation": {
+            "enum": [
+              "parent_of",
+              "child_of",
+              "spouse_of",
+              "sibling_of",
+              "guardian_of",
+              "ward_of",
+              "knows",
+              "friend_of",
+              "member_of",
+              "has_member",
+              "reports_to",
+              "manages",
+              "works_for",
+              "employs",
+              "role_in",
+              "lives_at",
+              "located_in",
+              "part_of",
+              "owns",
+              "owned_by",
+              "uses",
+              "depends_on",
+              "runs_on",
+              "hosts",
+              "broader",
+              "narrower",
+              "related",
+              "participant",
+              "located_at",
+              "occurred_on",
+              "sub_event_of",
+              "caused_by",
+              "likes",
+              "dislikes",
+              "prefers",
+              "expert_in",
+              "custodian_of",
+              "derived_from",
+              "attributed_to",
+              "related_to"
+            ]
+          },
+          "to": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "note",
+          "quote",
+          "relation",
+          "to"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "entities",
+    "facts",
+    "relations"
+  ],
+  "title": "Muninn extraction",
+  "type": "object"
+}

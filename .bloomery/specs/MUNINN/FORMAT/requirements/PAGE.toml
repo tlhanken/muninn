@@ -1,0 +1,51 @@
+schema_version = 1
+group = "PAGE"
+
+[[requirements]]
+id = "MUNINN-FORMAT-PAGE-001"
+title = "Unchanged pages stay identical"
+manual = false
+design = "design/page.md"
+ears = { type = "event", trigger = "a page is read and written back without a change", system = "page writer", action = "produce a file identical to the original, byte for byte" }
+
+[[requirements]]
+id = "MUNINN-FORMAT-PAGE-002"
+title = "One change touches one line"
+manual = false
+design = "design/page.md"
+ears = { type = "event", trigger = "one fact on a page is changed", system = "page writer", action = "leave every other line of the file unchanged" }
+
+[[requirements]]
+id = "MUNINN-FORMAT-PAGE-003"
+title = "Pages carry a format number"
+manual = false
+design = "design/page.md"
+ears = { type = "ubiquitous", system = "page writer", action = "write a format number in the header of every page it creates" }
+
+[[requirements]]
+id = "MUNINN-FORMAT-PAGE-004"
+title = "Newer formats are refused"
+manual = false
+design = "design/page.md"
+ears = { type = "unwanted_behavior", trigger = "a page has a format number newer than the parser supports", system = "page parser", action = "refuse the page with an UnsupportedFormat error that names both versions" }
+
+[[requirements]]
+id = "MUNINN-FORMAT-PAGE-005"
+title = "Files without a number are v1"
+manual = false
+design = "design/page.md"
+ears = { type = "event", trigger = "a page has no format number", system = "page parser", action = "read it as a Muninn v1 page" }
+
+[[requirements]]
+id = "MUNINN-FORMAT-PAGE-006"
+title = "Missing header fields are named"
+manual = false
+design = "design/page.md"
+ears = { type = "unwanted_behavior", trigger = "a v2 page lacks its id, type or title", system = "page parser", action = "report a MissingField error that names the field" }
+
+[[requirements]]
+id = "MUNINN-FORMAT-PAGE-007"
+title = "Unknown header fields survive"
+manual = false
+design = "design/page.md"
+ears = { type = "event", trigger = "a page header contains a field the parser does not know", system = "page writer", action = "keep that field and its value unchanged" }

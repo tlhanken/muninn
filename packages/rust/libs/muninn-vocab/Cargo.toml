@@ -1,0 +1,12 @@
+[dependencies]
+serde_json = { workspace = true }
+
+[lints]
+workspace = true
+
+[package]
+description = "Every word Muninn may use in a file: page types, relations and labels"
+edition.workspace = true
+license.workspace = true
+name = "muninn-vocab"
+version.workspace = true

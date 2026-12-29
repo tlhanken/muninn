@@ -1,0 +1,12 @@
+schema_version = 1
+
+[crates."muninn"]
+rdeps = 0
+
+[crates."muninn-format"]
+rdeps = 1
+
+[crates."muninn-vocab"]
+rdeps = 2
+
+# end

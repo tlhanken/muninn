@@ -1,0 +1,51 @@
+schema_version = 1
+group = "FACT"
+
+[[requirements]]
+id = "MUNINN-FORMAT-FACT-001"
+title = "A fact is one line"
+manual = false
+design = "design/fact.md"
+ears = { type = "ubiquitous", system = "page writer", action = "write each fact, its ID and its labels on a single line" }
+
+[[requirements]]
+id = "MUNINN-FORMAT-FACT-002"
+title = "Labels keep a fixed order"
+manual = false
+design = "design/fact.md"
+ears = { type = "ubiquitous", system = "page writer", action = "write the labels of a new fact in the documented order" }
+
+[[requirements]]
+id = "MUNINN-FORMAT-FACT-003"
+title = "Any punctuation is allowed"
+manual = false
+design = "design/fact.md"
+ears = { type = "event", trigger = "a fact statement contains braces, colons or brackets", system = "page parser", action = "return the statement exactly as written" }
+
+[[requirements]]
+id = "MUNINN-FORMAT-FACT-004"
+title = "Missing labels are named"
+manual = false
+design = "design/fact.md"
+ears = { type = "unwanted_behavior", trigger = "a fact lacks learned, by, via, conf or ev", system = "page parser", action = "report a MissingLabel error that names the label" }
+
+[[requirements]]
+id = "MUNINN-FORMAT-FACT-005"
+title = "Broken lines are never dropped"
+manual = false
+design = "design/fact.md"
+ears = { type = "unwanted_behavior", trigger = "a line in the facts section cannot be read as a fact", system = "page writer", action = "write that line back unchanged" }
+
+[[requirements]]
+id = "MUNINN-FORMAT-FACT-006"
+title = "Date precision is kept"
+manual = false
+design = "design/fact.md"
+ears = { type = "event", trigger = "a fact is dated by year, month, day or approximately", system = "page parser", action = "return the date with the precision it was written in" }
+
+[[requirements]]
+id = "MUNINN-FORMAT-FACT-007"
+title = "Fact IDs are unique"
+manual = false
+design = "design/fact.md"
+ears = { type = "unwanted_behavior", trigger = "two facts in one folder share an ID", system = "format checker", action = "report a DuplicateId error that names both lines" }

@@ -1,0 +1,16 @@
+schema_version = 1
+group = "SCHEMA"
+
+[[requirements]]
+id = "MUNINN-VOCAB-SCHEMA-001"
+title = "The extractor schema comes from the types"
+manual = false
+design = "design/schema.md"
+ears = { type = "ubiquitous", system = "vocabulary", action = "generate the extractor JSON Schema from the Rust types" }
+
+[[requirements]]
+id = "MUNINN-VOCAB-SCHEMA-002"
+title = "A stale schema fails the build"
+manual = false
+design = "design/schema.md"
+ears = { type = "unwanted_behavior", trigger = "the committed JSON Schema differs from the generated one", system = "schema test", action = "fail and name the first difference" }

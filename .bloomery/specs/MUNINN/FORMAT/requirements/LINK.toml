@@ -1,0 +1,44 @@
+schema_version = 1
+group = "LINK"
+
+[[requirements]]
+id = "MUNINN-FORMAT-LINK-001"
+title = "Links are written once"
+manual = false
+design = "design/link.md"
+ears = { type = "event", trigger = "a link between two pages is added", system = "page writer", action = "write it only to the page it was added to" }
+
+[[requirements]]
+id = "MUNINN-FORMAT-LINK-002"
+title = "Pages find their backlinks"
+manual = false
+design = "design/link.md"
+ears = { type = "event", trigger = "the backlinks of a page are requested", system = "link reader", action = "return every page that links to it" }
+
+[[requirements]]
+id = "MUNINN-FORMAT-LINK-003"
+title = "Backlinks read the right way round"
+manual = false
+design = "design/link.md"
+ears = { type = "event", trigger = "a backlink has a relation with a named inverse", system = "link reader", action = "name the relation from the point of view of the requested page" }
+
+[[requirements]]
+id = "MUNINN-FORMAT-LINK-004"
+title = "Obsidian link forms work"
+manual = false
+design = "design/link.md"
+ears = { type = "ubiquitous", system = "link reader", action = "accept links to a page, to a heading on a page and with display text" }
+
+[[requirements]]
+id = "MUNINN-FORMAT-LINK-005"
+title = "Links may point ahead"
+manual = false
+design = "design/link.md"
+ears = { type = "event", trigger = "a link names a page that does not exist", system = "link reader", action = "list the link as unresolved without rejecting the page" }
+
+[[requirements]]
+id = "MUNINN-FORMAT-LINK-006"
+title = "Ambiguous links are reported"
+manual = false
+design = "design/link.md"
+ears = { type = "unwanted_behavior", trigger = "a link matches more than one page", system = "format checker", action = "report an AmbiguousLink warning that lists the candidates" }

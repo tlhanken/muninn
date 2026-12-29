@@ -1,0 +1,12 @@
+[dependencies]
+muninn-vocab = { workspace = true }
+
+[lints]
+workspace = true
+
+[package]
+description = "Reads, checks and writes Muninn pages without losing a byte"
+edition.workspace = true
+license.workspace = true
+name = "muninn-format"
+version.workspace = true

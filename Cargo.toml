@@ -1,0 +1,21 @@
+[workspace]
+members = [
+  "packages/rust/bins/muninn",
+  "packages/rust/libs/muninn-format",
+  "packages/rust/libs/muninn-vocab",
+]
+resolver = "3"
+
+[workspace.dependencies]
+muninn-format = { default-features = false, path = "packages/rust/libs/muninn-format" }
+muninn-vocab = { default-features = false, path = "packages/rust/libs/muninn-vocab" }
+serde_json = { default-features = false, features = ["std"], version = "1" }
+
+[workspace.lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+version = "0.1.0"

@@ -1,0 +1,30 @@
+schema_version = 1
+group = "REPORT"
+
+[[requirements]]
+id = "MUNINN-CHECK-REPORT-001"
+title = "Problems name their place"
+manual = false
+design = "design/report.md"
+ears = { type = "event", trigger = "it finds a problem", system = "format checker", action = "show the file and line of that problem" }
+
+[[requirements]]
+id = "MUNINN-CHECK-REPORT-002"
+title = "One problem does not hide others"
+manual = false
+design = "design/report.md"
+ears = { type = "event", trigger = "it finds a problem", system = "format checker", action = "continue with the remaining lines and files" }
+
+[[requirements]]
+id = "MUNINN-CHECK-REPORT-003"
+title = "Errors fail the command"
+manual = false
+design = "design/report.md"
+ears = { type = "event", trigger = "a check finishes with at least one error", system = "format checker", action = "exit with a nonzero status" }
+
+[[requirements]]
+id = "MUNINN-CHECK-REPORT-004"
+title = "Checking never edits"
+manual = false
+design = "design/report.md"
+ears = { type = "ubiquitous", system = "format checker", action = "leave every file it reads unchanged" }

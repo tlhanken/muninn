@@ -1,0 +1,37 @@
+schema_version = 1
+group = "TYPES"
+
+[[requirements]]
+id = "MUNINN-VOCAB-TYPES-001"
+title = "Only known page types"
+manual = false
+design = "design/types.md"
+ears = { type = "unwanted_behavior", trigger = "a page has a type outside the vocabulary", system = "format checker", action = "report an UnknownType error that names the type" }
+
+[[requirements]]
+id = "MUNINN-VOCAB-TYPES-002"
+title = "Events are not conversations"
+manual = false
+design = "design/types.md"
+ears = { type = "ubiquitous", system = "vocabulary", action = "define event and episode as separate page types" }
+
+[[requirements]]
+id = "MUNINN-VOCAB-TYPES-003"
+title = "Only known relations"
+manual = false
+design = "design/types.md"
+ears = { type = "unwanted_behavior", trigger = "a link uses a relation outside the vocabulary", system = "format checker", action = "report an UnknownRelation error that names the relation" }
+
+[[requirements]]
+id = "MUNINN-VOCAB-TYPES-004"
+title = "Free text goes in one place"
+manual = false
+design = "design/types.md"
+ears = { type = "event", trigger = "a relation has no matching term in the vocabulary", system = "format checker", action = "accept it as a related_to relation with a text label" }
+
+[[requirements]]
+id = "MUNINN-VOCAB-TYPES-005"
+title = "Relations fit their page types"
+manual = false
+design = "design/types.md"
+ears = { type = "unwanted_behavior", trigger = "a relation joins page types it does not allow", system = "format checker", action = "report a WrongPageType error that names the relation and both pages" }

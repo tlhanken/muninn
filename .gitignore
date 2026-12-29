@@ -1,8 +1,4 @@
-__pycache__/
-*.py[cod]
-*.egg-info/
-.venv/
-.pytest_cache/
-.direnv/
+target/
 result
 result-*
+.direnv/
