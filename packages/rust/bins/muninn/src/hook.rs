@@ -111,9 +111,8 @@ fn answer(home: &Home, text: &str) -> Result<Value, Error> {
             let index = memory.index(&home)?;
             let limit = limit.unwrap_or(5);
             let found = index.recall(&home, &visit, &question, limit, mode, now())?;
-            let mut answer = found_json(&found);
+            let mut answer = offered_json(&found);
             answer["ok"] = json!(true);
-            answer["profile"] = found.profile.iter().map(describe_fact).collect();
             Ok(answer)
         }
         Request::End { session, people } => {
@@ -128,6 +127,13 @@ pub(crate) fn found_json(found: &Found) -> Value {
     let facts: Vec<_> = found.facts.iter().map(describe_fact).collect();
     let entries: Vec<_> = found.entries.iter().map(describe).collect();
     json!({"facts": facts, "entries": entries})
+}
+
+/// The same, with what is known about the people present.
+pub(crate) fn offered_json(found: &Found) -> Value {
+    let mut answer = found_json(found);
+    answer["profile"] = found.profile.iter().map(describe_fact).collect();
+    answer
 }
 
 fn describe_fact(fact: &FactHit) -> Value {

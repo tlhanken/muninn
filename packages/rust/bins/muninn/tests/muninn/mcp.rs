@@ -1,5 +1,9 @@
 //! What an agent can do with its memory tools, and what it cannot.
 
+use std::fs;
+
+use muninn_format::{Fact, FactDate, Labels, Page};
+use muninn_vocab::{Confidence, Level, PageType, Trust, Via};
 use serde_json::{Value, json};
 
 use crate::common::Household;
@@ -70,7 +74,7 @@ fn current_clients_need_no_handshake() {
     assert_eq!(answers[0]["result"]["resultType"], "complete");
     let tools = answers[1]["result"]["tools"].as_array().expect("tools");
     let names: Vec<_> = tools.iter().map(|tool| &tool["name"]).collect();
-    assert_eq!(names, ["note", "search"]);
+    assert_eq!(names, ["note", "recall", "search"]);
     assert_eq!(answers[1]["result"]["cacheScope"], "public");
     assert_eq!(answers[2]["error"]["code"], -32022);
     assert_eq!(answers[2]["error"]["data"]["requested"], "1900-01-01");
@@ -146,4 +150,57 @@ fn an_agent_can_note_and_search_but_not_pose_as_a_person() {
         let command = ["mcp", "--people", "p_robin,a_muninn", args[0], args[1]];
         assert_eq!(household.run(&command, "").0, 2);
     }
+}
+
+#[cfg_attr(any(), bloomery("MUNINN-MCP-TOOLS-003"))]
+#[test]
+fn recall_offers_what_is_trusted_and_known() {
+    let household = Household::new();
+    let saved = household.hook(&json!({
+        "op": "save", "session": "earlier", "people": ["p_robin", "a_muninn"],
+        "messages": [
+            {"by": "p_robin", "text": "No meat for me, and kites on Sunday", "key": "k1"},
+        ],
+    }));
+    let place = saved["stored"][0].as_str().expect("an entry");
+    let labels = Labels {
+        since: None,
+        until: None,
+        learned: FactDate::parse("2026-10-18").expect("a date"),
+        by: "p_robin".to_owned(),
+        via: Via::Stated,
+        conf: Confidence::High,
+        written_level: Some(Level::Private),
+        written_trust: Some(Trust::Trusted),
+        ev: vec![place.to_owned()],
+        seen: None,
+        replaced_by: None,
+        flag: None,
+    };
+    let mut page = Page::create("p_robin", PageType::Person, "Robin").expect("a page");
+    page.add_fact(&Fact::new("f_1".to_owned(), "Robin is a vegetarian", labels).expect("a fact"));
+    let folder = household.path("home/spaces/a_muninn+p_robin/pages");
+    fs::create_dir_all(&folder).expect("a folder");
+    fs::write(folder.join("robin.md"), page.to_string()).expect("a page");
+
+    let answers = talk(
+        &household,
+        &[
+            call(1, "note", json!({"text": "Kites are dull"})),
+            call(2, "recall", json!({"question": "kites?", "limit": 3})),
+            call(3, "search", json!({"query": "kites"})),
+            call(4, "recall", json!({"query": "kites"})),
+        ],
+    );
+    let recalled = text(&answers[1]);
+    let entries = recalled["entries"].as_array().expect("entries");
+    assert_eq!(entries.len(), 1, "{recalled}");
+    assert_eq!(entries[0]["id"], place);
+    assert_eq!(entries[0]["trusted"], true);
+    assert_eq!(recalled["profile"][0]["text"], "Robin is a vegetarian");
+    // Searching finds the note too, and says nothing about who is present.
+    let searched = text(&answers[2]);
+    assert_eq!(searched["entries"].as_array().map(Vec::len), Some(2));
+    assert_eq!(searched.get("profile"), None);
+    assert_eq!(answers[3]["error"]["code"], -32602);
 }

@@ -10,7 +10,14 @@ ears = { type = "ubiquitous", system = "agent server", action = "mark whatever a
 
 [[requirements]]
 id = "MUNINN-MCP-TOOLS-002"
-title = "Agents have two tools"
+title = "Agents have three tools"
 manual = false
 design = "design/tools.md"
-ears = { type = "ubiquitous", system = "agent server", action = "offer only searching and noting" }
+ears = { type = "ubiquitous", system = "agent server", action = "offer only searching, recalling and noting" }
+
+[[requirements]]
+id = "MUNINN-MCP-TOOLS-003"
+title = "Recall offers only what is trusted"
+manual = false
+design = "design/tools.md"
+ears = { type = "event", trigger = "a program calls recall", system = "agent server", action = "return only trusted memories from other conversations, with what is known about the people present" }

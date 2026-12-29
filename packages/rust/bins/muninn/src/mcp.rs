@@ -9,7 +9,7 @@
 //! every request stands alone, and the older ones that begin with
 //! `initialize`.
 
-use muninn_index::Mode;
+use muninn_index::{Found, Mode};
 use muninn_store::{Error, NewEntry, Visit, end, save};
 use muninn_vocab::Origin;
 use serde_json::{Value, json};
@@ -171,15 +171,18 @@ impl Server {
         };
         let result = match name {
             // An agent that is alone may have an audience nobody told us about.
-            "search" | "note" if self.visit.people.len() < 2 => Err(Error::Refused(
+            "search" | "recall" | "note" if self.visit.people.len() < 2 => Err(Error::Refused(
                 "NobodyPresent",
                 "Muninn was not told who reads your replies, so it can neither search nor save"
                     .to_owned(),
             )),
             "search" => {
-                let limit = params.pointer("/arguments/limit").and_then(Value::as_u64);
-                let limit = usize::try_from(limit.unwrap_or(5).min(MOST)).unwrap_or(5);
-                self.search(text("query")?, limit)
+                let found = self.find(text("query")?, limit(params), Mode::Search);
+                found.map(|found| hook::found_json(&found))
+            }
+            "recall" => {
+                let found = self.find(text("question")?, limit(params), Mode::Automatic);
+                found.map(|found| hook::offered_json(&found))
             }
             "note" => self.note(text("text")?),
             _ => return Err(Fault::new(-32602, format!("there is no tool `{name}`"))),
@@ -197,11 +200,10 @@ impl Server {
         })
     }
 
-    fn search(&self, query: &str, limit: usize) -> Result<Value, Error> {
+    fn find(&self, question: &str, limit: usize, mode: Mode) -> Result<Found, Error> {
         let home = self.memory.home.lock()?;
         let index = self.memory.index(&home)?;
-        let found = index.recall(&home, &self.visit, query, limit, Mode::Search, now())?;
-        Ok(hook::found_json(&found))
+        index.recall(&home, &self.visit, question, limit, mode, now())
     }
 
     fn note(&self, text: &str) -> Result<Value, Error> {
@@ -216,6 +218,11 @@ impl Server {
         let saved = save(&self.memory.home.lock()?, &self.visit, vec![entry], now())?;
         Ok(json!({"saved": saved.stored, "secrets removed": saved.secrets}))
     }
+}
+
+fn limit(params: &Value) -> usize {
+    let limit = params.pointer("/arguments/limit").and_then(Value::as_u64);
+    usize::try_from(limit.unwrap_or(5).min(MOST)).unwrap_or(5)
 }
 
 fn server_info() -> Value {
@@ -233,6 +240,21 @@ fn tools() -> Value {
                 "properties": {"text": {"type": "string"}},
                 "required": ["text"],
             },
+        },
+        {
+            "name": "recall",
+            "description": "What Muninn offers by itself at the start of a turn: trusted facts and \
+    quotes from earlier conversations that fit the question, and what is known about the people \
+    present. For programs that ask on every turn. To look something up, use search.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "question": {"type": "string"},
+                    "limit": {"type": "integer", "minimum": 1, "maximum": MOST},
+                },
+                "required": ["question"],
+            },
+            "annotations": {"readOnlyHint": true},
         },
         {
             "name": "search",

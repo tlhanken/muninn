@@ -190,6 +190,7 @@ fn an_unknown_audience_gets_nothing() {
     for (tool, arguments) in [
         ("note", json!({"text": "kites"})),
         ("search", json!({"query": "kites"})),
+        ("recall", json!({"question": "kites"})),
     ] {
         let (failed, text) = gate.call(&nobody, tool, arguments);
         assert!(failed, "{text}");
