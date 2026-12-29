@@ -4,27 +4,26 @@
 //! one more part of the index that can be thrown away.
 
 use muninn_meaning::Meaning;
+use muninn_rank::nearest;
 use muninn_store::{Locked, Result, Visit};
-use muninn_vocab::Trust;
 use rusqlite::types::Value;
 use rusqlite::{Connection, params, params_from_iter};
 use sha2::{Digest, Sha256};
 
-use crate::access::access;
-use crate::fact::ELSEWHERE;
-use crate::{Index, Mode, sql};
+use crate::access::{Table, access};
+use crate::{Engine, Index, Mode, sql};
 
 /// How many new texts are read each time the index is opened, so that nobody
 /// waits long after an import. The others are found by their words until then.
 const AT_ONCE: i64 = 100;
 
-/// What is alike, best first.
+/// What is alike, in one or more lists, each best first.
 #[derive(Debug, Default)]
 pub(crate) struct Alike {
     /// As `EPISODE#m_NUMBER`.
-    pub(crate) entries: Vec<String>,
+    pub(crate) entries: Vec<Vec<String>>,
     /// Rows of the `fact` table.
-    pub(crate) facts: Vec<i64>,
+    pub(crate) facts: Vec<Vec<i64>>,
 }
 
 impl Index<'_> {
@@ -37,38 +36,30 @@ impl Index<'_> {
         limit: usize,
         mode: Mode,
     ) -> Result<Alike> {
-        let Some(meaning) = self.meaning else {
-            return Ok(Alike::default());
+        let meaning = match self.engine {
+            Engine::Words => return Ok(Alike::default()),
+            Engine::Qmd(qmd) => return self.ask(home, visit, qmd, question, limit, mode),
+            Engine::Meaning(meaning) => meaning,
         };
         let question = meaning.vectors(question)?;
-        let near = |table: &str, elsewhere: &str| {
-            let access = access(home, visit)?;
-            let mut values = access.values;
-            if mode == Mode::Automatic {
-                values.push(Value::Integer(Trust::Trusted as i64));
-                values.push(Value::Text(visit.slug()));
-            }
-            let extra = if mode == Mode::Automatic {
-                elsewhere
-            } else {
-                ""
-            };
+        let near = |name: &str, table: Table| {
+            let access = access(home, visit, table, mode)?;
             let query = format!(
-                "SELECT entry.id, vector.numbers FROM {table}
-                 JOIN vector ON vector.digest = entry.digest WHERE {} {extra}",
+                "SELECT entry.id, vector.numbers FROM {name}
+                 JOIN vector ON vector.digest = entry.digest WHERE {}",
                 access.condition
             );
-            self.near(&query, values, &question, meaning.enough(), limit)
+            self.near(&query, access.values, &question, meaning.enough(), limit)
         };
         let mut entries = Vec::new();
-        for id in near("entry", "AND entry.trust = ? AND entry.session <> ?")? {
+        for id in near("entry", Table::Entries)? {
             let query = "SELECT episode || '#m_' || number FROM entry WHERE id = ?1";
             let place = self.connection.query_row(query, [id], |row| row.get(0));
             entries.push(place.map_err(sql)?);
         }
         Ok(Alike {
-            entries,
-            facts: near("fact AS entry", ELSEWHERE)?,
+            entries: vec![entries],
+            facts: vec![near("fact AS entry", Table::Facts)?],
         })
     }
 
@@ -82,33 +73,19 @@ impl Index<'_> {
     ) -> Result<Vec<i64>> {
         let mut query = self.connection.prepare(query).map_err(sql)?;
         let rows = query.query_map(params_from_iter(values), |row| {
-            Ok((row.get::<_, i64>(0)?, row.get::<_, Vec<u8>>(1)?))
+            Ok((row.get(0)?, row.get(1)?))
         });
-        let mut found: Vec<(f32, i64)> = Vec::new();
-        for row in rows.map_err(sql)? {
-            let (id, numbers) = row.map_err(sql)?;
-            let alike = question.iter().map(|part| product(part, &numbers));
-            let alike = alike.fold(f32::MIN, f32::max);
-            if alike >= enough {
-                found.push((alike, id));
-            }
-        }
-        found.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-        // A long text has several vectors. Its best one counts.
-        let mut ids: Vec<i64> = Vec::new();
-        for (_, id) in found {
-            if ids.len() < limit && !ids.contains(&id) {
-                ids.push(id);
-            }
-        }
-        Ok(ids)
+        let numbers: rusqlite::Result<Vec<_>> = rows.and_then(Iterator::collect);
+        Ok(nearest(question, numbers.map_err(sql)?, enough, limit))
     }
 
     /// Reads texts that have no numbers yet, newest first. Returns how many
     /// are left. This happens by itself, a little each time.
-    pub fn learn(&self) -> Result<usize> {
-        let Some(meaning) = self.meaning else {
-            return Ok(0);
+    pub fn learn(&self, home: &Locked<'_>) -> Result<usize> {
+        let meaning = match self.engine {
+            Engine::Words => return Ok(0),
+            Engine::Qmd(qmd) => return self.share(home, qmd, None).map(|()| 0),
+            Engine::Meaning(meaning) => meaning,
         };
         let transaction = self.connection.unchecked_transaction().map_err(sql)?;
         fit(&transaction, meaning).map_err(sql)?;
@@ -160,13 +137,6 @@ fn fit(connection: &Connection, meaning: &dyn Meaning) -> rusqlite::Result<()> {
         "DELETE FROM vector WHERE digest NOT IN
          (SELECT digest FROM entry UNION SELECT digest FROM fact)",
     )
-}
-
-/// How alike two vectors of length one are.
-fn product(a: &[f32], b: &[u8]) -> f32 {
-    let (b, _) = b.as_chunks::<4>();
-    let b = b.iter().map(|bytes| f32::from_le_bytes(*bytes));
-    a.iter().zip(b).map(|(a, b)| a * b).sum()
 }
 
 /// A short name for a text, so that the same words are read only once.

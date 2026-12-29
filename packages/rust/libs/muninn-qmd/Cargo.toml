@@ -1,0 +1,18 @@
+[dependencies]
+muninn-disk = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
+[lints]
+workspace = true
+
+[package]
+description = "Searches Muninn's memories with QMD, in a process of its own"
+edition.workspace = true
+license.workspace = true
+name = "muninn-qmd"
+version.workspace = true

@@ -1,6 +1,8 @@
 [dependencies]
 muninn-format = { workspace = true }
 muninn-meaning = { workspace = true }
+muninn-qmd = { workspace = true }
+muninn-rank = { workspace = true }
 muninn-store = { workspace = true }
 muninn-transcript = { workspace = true }
 muninn-vocab = { workspace = true }

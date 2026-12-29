@@ -128,7 +128,7 @@ fn copy(from: &Path, to: &Path) -> Result<()> {
         let name = file.file_name();
         let text = name.to_string_lossy();
         // The index is made again from the files, and the lock is not data.
-        if text.starts_with("index.sqlite") || text == ".lock" {
+        if text.starts_with("index.sqlite") || text == ".lock" || text == "index.qmd" {
             continue;
         }
         let target = to.join(&name);

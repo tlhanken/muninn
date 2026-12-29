@@ -3,7 +3,7 @@
 use std::fs;
 
 use muninn_format::{Fact, FactDate, Labels, Page};
-use muninn_index::{Found, Index, Mode};
+use muninn_index::{Engine, Found, Index, Mode};
 use muninn_store::{Home, NewEntry, Visit, end, save};
 use muninn_transcript::Timestamp;
 use muninn_vocab::{Confidence, Flag, Level, PageType, Trust, Via};
@@ -88,7 +88,7 @@ impl Desk {
 
     fn recall(&self, visit: &Visit, question: &str, mode: Mode) -> Found {
         let lock = self.home.lock().expect("the lock");
-        let index = Index::open(&lock, None).expect("an index");
+        let index = Index::open(&lock, Engine::Words).expect("an index");
         let found = index.recall(&lock, visit, question, 5, mode, at(1));
         found.expect("an answer")
     }

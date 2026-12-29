@@ -69,7 +69,10 @@ fn a_home_is_ready_only_with_a_backup_that_holds_everything() {
         "{out}"
     );
     let copy = household.path("copy");
+    // QMD's copy of the memories can be made again.
+    fs::create_dir_all(household.path("home/index.qmd/memories")).expect("a folder");
     household.ok(&["backup", copy.to_str().expect("a path")], "");
+    assert!(!copy.join("index.qmd").exists());
     assert!(household.ok(&["ready"], "").contains("yes  a backup"));
     household.hook(&json!({
         "op": "save", "session": "3", "people": ["p_robin"],

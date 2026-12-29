@@ -218,7 +218,7 @@ fn learn(args: &Args, out: &mut dyn Write) -> Outcome {
     let memory = args.memory()?;
     loop {
         let home = memory.home.lock()?;
-        let left = memory.index(&home)?.learn()?;
+        let left = memory.index(&home)?.learn(&home)?;
         if left == 0 {
             return say(out, "everything has been read".to_owned());
         }
@@ -313,7 +313,10 @@ fn eval(args: &Args, folder: &Path, out: &mut dyn Write) -> Outcome {
     let model = model.map(|path| args.model(path)).transpose()?;
     let meaning = args.option("meaning").map(Path::new);
     let meaning = meaning.map(MiniLm::open).transpose()?;
+    let qmd = args.option("qmd").map(Path::new);
+    let qmd = qmd.map(muninn_disk::file::read_toml).transpose()?;
     let helpers = Helpers {
+        qmd: qmd.as_ref(),
         meaning: meaning.as_ref().map(|meaning| meaning as &dyn Meaning),
         model: model.as_ref().map(|model| model as &dyn Model),
     };

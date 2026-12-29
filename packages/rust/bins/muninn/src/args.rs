@@ -24,6 +24,7 @@ const VALUES: &[&str] = &[
     "gate-user",
     "model",
     "meaning",
+    "qmd",
     "again",
 ];
 /// Options that stand alone.

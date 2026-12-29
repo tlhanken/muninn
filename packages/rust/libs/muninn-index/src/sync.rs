@@ -5,6 +5,7 @@ use std::fs;
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 
+use muninn_qmd::file_name;
 use muninn_store::{Error, Home, Result, Space};
 use rusqlite::{Connection, params};
 
@@ -56,6 +57,7 @@ pub(crate) fn sync(connection: &Connection, home: &Home) -> Result<()> {
     // A fact depends on the entries it rests on, so all are read again.
     if changed {
         fact::rebuild(connection, home)?;
+        connection.execute("DELETE FROM shared", []).map_err(sql)?;
     }
     transaction.commit().map_err(sql)
 }
@@ -113,8 +115,9 @@ fn add(
         connection
             .execute(
                 "INSERT INTO entry
-                 (path, space, episode, session, number, line, by, at, origin, level, trust, digest)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                 (path, space, episode, session, number, line, by, at, origin, level, trust, digest,
+                  doc)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
                 params![
                     name,
                     space.name(),
@@ -128,6 +131,7 @@ fn add(
                     entry.level as i64,
                     entry.trust as i64,
                     digest(&entry.text),
+                    file_name(&format!("{episode}#m_{}", entry.number)),
                 ],
             )
             .map_err(sql)?;

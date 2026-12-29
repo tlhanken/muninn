@@ -1,12 +1,13 @@
 //! Asks the index a question.
 
+use muninn_rank::terms;
 use muninn_store::{Locked, Recalled, Result, Space, Visit, log_recall};
 use muninn_transcript::Timestamp;
 use muninn_vocab::{Level, Origin, Trust};
 use rusqlite::params_from_iter;
 use rusqlite::types::Value;
 
-use crate::access::access;
+use crate::access::{Table, access};
 use crate::{Index, sql};
 
 /// Whether an agent asked, or Muninn offers.
@@ -46,15 +47,12 @@ pub struct Hit {
     pub text: String,
 }
 
-/// Words that say nothing about the subject of a question.
-const COMMON: &[&str] = &[
-    "a", "about", "an", "and", "are", "as", "at", "be", "been", "by", "can", "could", "did", "do",
-    "does", "for", "from", "had", "has", "have", "he", "her", "him", "his", "how", "i", "if", "in",
-    "is", "it", "its", "me", "my", "of", "on", "or", "our", "s", "she", "should", "so", "t",
-    "tell", "than", "that", "the", "their", "them", "then", "there", "they", "this", "to", "us",
-    "was", "we", "were", "what", "when", "where", "which", "who", "whose", "why", "will", "with",
-    "would", "you", "your",
-];
+impl Hit {
+    /// Where it is, as `EPISODE#m_NUMBER`.
+    pub(crate) fn place(&self) -> String {
+        format!("{}#m_{}", self.episode, self.number)
+    }
+}
 
 impl Index<'_> {
     /// Finds entries that share words with the question, best first, and
@@ -85,22 +83,26 @@ impl Index<'_> {
         let Some(terms) = terms(question) else {
             return Ok(Vec::new());
         };
-        let access = access(home, visit)?;
+        self.matching(home, visit, terms, limit, mode)
+    }
+
+    /// Entries that match an FTS5 query.
+    pub(crate) fn matching(
+        &self,
+        home: &Locked<'_>,
+        visit: &Visit,
+        terms: String,
+        limit: usize,
+        mode: Mode,
+    ) -> Result<Vec<Hit>> {
+        let access = access(home, visit, Table::Entries, mode)?;
         let mut values = vec![Value::Text(terms)];
         values.extend(access.values);
-        let automatic = mode == Mode::Automatic;
-        let extra = if automatic {
-            values.push(Value::Integer(Trust::Trusted as i64));
-            values.push(Value::Text(visit.slug()));
-            "AND entry.trust = ? AND entry.session <> ?"
-        } else {
-            ""
-        };
         values.push(Value::Integer(i64::try_from(limit).unwrap_or(i64::MAX)));
         let query = format!(
             "SELECT entry.space, entry.path, entry.line, entry.episode, entry.number
              FROM words JOIN entry ON entry.id = words.rowid
-             WHERE words MATCH ? AND {} {extra}
+             WHERE words MATCH ? AND {}
              ORDER BY bm25(words), entry.at DESC, entry.id LIMIT ?",
             access.condition
         );
@@ -160,18 +162,4 @@ pub(crate) fn recalled(hit: &Hit) -> Recalled {
         level: hit.level,
         trust: hit.trust,
     }
-}
-
-/// The question as an FTS5 query for any of its words. Every word is quoted,
-/// so a question can never be read as query syntax.
-pub(crate) fn terms(question: &str) -> Option<String> {
-    let words = question.split(|c: char| !c.is_alphanumeric());
-    let words = words.map(str::to_lowercase).filter(|w| !w.is_empty());
-    let mut terms: Vec<_> = words
-        .filter(|word| !COMMON.contains(&word.as_str()))
-        .map(|word| format!("\"{word}\""))
-        .collect();
-    terms.sort();
-    terms.dedup();
-    (!terms.is_empty()).then(|| terms.join(" OR "))
 }

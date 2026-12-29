@@ -204,3 +204,52 @@ fn recall_offers_what_is_trusted_and_known() {
     assert_eq!(searched.get("profile"), None);
     assert_eq!(answers[3]["error"]["code"], -32602);
 }
+
+#[cfg_attr(any(), bloomery("MUNINN-MCP-TOOLS-004"))]
+#[test]
+fn recall_recommends_what_fits_the_work() {
+    let household = Household::new();
+    let saved = household.hook(&json!({
+        "op": "save", "session": "earlier", "people": ["p_robin", "a_muninn"],
+        "messages": [
+            {"by": "p_robin", "text": "The kiln needs a new door", "key": "k1"},
+        ],
+    }));
+    let place = &saved["stored"][0];
+    let answers = talk(
+        &household,
+        &[
+            call(1, "recall", json!({"question": "Go on", "project": "kiln"})),
+            call(
+                2,
+                "recall",
+                json!({"question": "Go on", "earlier": ["Fix the door"]}),
+            ),
+            call(
+                3,
+                "recall",
+                json!({"question": "Go on", "project": "kiln", "seen": [place]}),
+            ),
+            call(4, "recall", json!({"question": "Go on"})),
+            call(
+                5,
+                "recall",
+                json!({"question": "Go on", "earlier": "Fix the door"}),
+            ),
+            call(6, "recall", json!({"question": "Go on", "project": 5})),
+            call(7, "recall", json!({"question": "Go on", "seen": [5]})),
+        ],
+    );
+    let by_project = text(&answers[0]);
+    let one = &by_project["recommended"][0];
+    assert_eq!((&one["id"], &one["kind"]), (place, &json!("entry")));
+    assert_eq!(one["why"], "mentions kiln");
+    assert_eq!(one["text"], "The kiln needs a new door");
+    assert_eq!(text(&answers[1])["recommended"][0]["id"], *place);
+    for answer in &answers[2..4] {
+        assert_eq!(text(answer)["recommended"], json!([]));
+    }
+    for answer in &answers[4..] {
+        assert_eq!(answer["error"]["code"], -32602, "{answer}");
+    }
+}

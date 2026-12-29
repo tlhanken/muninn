@@ -21,3 +21,10 @@ title = "Recall offers only what is trusted"
 manual = false
 design = "design/tools.md"
 ears = { type = "event", trigger = "a program calls recall", system = "agent server", action = "return only trusted memories from other conversations, with what is known about the people present" }
+
+[[requirements]]
+id = "MUNINN-MCP-TOOLS-004"
+title = "Recall takes the work into account"
+manual = false
+design = "design/tools.md"
+ears = { type = "event", trigger = "a program tells recall about earlier requests, the project or what was seen", system = "agent server", action = "add recommendations that name their kind and reason, and refuse arguments of the wrong type" }

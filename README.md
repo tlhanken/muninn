@@ -81,6 +81,18 @@ line for `registry/meaning.toml` that turns it on:
 
 After a large import, `muninn learn` reads everything at once instead of a little each time.
 
+## Search with QMD
+
+[QMD](https://github.com/tobi/qmd) finds more than either of the above, and runs on your own
+computer too. It needs Node 22 or later. This installs it with its search model (330 MB) and
+prints the lines for `registry/qmd.toml` that turn it on:
+
+    scripts/get-qmd.sh
+
+QMD only searches. Muninn decides what it may look at and checks every result, and your files
+stay the only place where anything is kept. It has not been tried on NixOS yet, where the
+programs that npm downloads may not start.
+
 ## Use it
 
     export MUNINN_HOME=~/muninn
@@ -107,6 +119,7 @@ format number are read as version 1: only their links are checked.
     muninn eval packages/rust/libs/muninn-eval/golden --gate
     muninn eval packages/rust/libs/muninn-eval/golden-100 --gate --meaning FOLDER --model model.toml
 
+`--qmd FILE` measures QMD, where FILE is a copy of `registry/qmd.toml`.
 `scripts/compare-models.sh` does the second one with three cheap cloud models.
 
 The second one files facts with a model first and compares them with the best search that needs none.
