@@ -5,7 +5,7 @@ use std::fs;
 
 use muninn_disk::Result;
 use muninn_format::{Fact, FactDate, Labels, Page};
-use muninn_index::{Found, Index, Mode};
+use muninn_index::{Engine, Found, Index, Mode};
 use muninn_meaning::Meaning;
 use muninn_store::{Home, NewEntry, Visit, end, save};
 use muninn_transcript::Timestamp;
@@ -84,7 +84,7 @@ fn say(home: &Home, session: &str, text: &str, level: Level, origin: Option<Orig
 
 fn recall(home: &Home, model: Option<&dyn Meaning>, visit: &Visit, mode: Mode) -> Found {
     let lock = home.lock().expect("the lock");
-    let index = Index::open(&lock, model).expect("an index");
+    let index = Index::open(&lock, model.map_or(Engine::Words, Engine::Meaning)).expect("an index");
     let found = index.recall(&lock, visit, "Any pet here?", 5, mode, at(1));
     found.expect("an answer")
 }
@@ -180,9 +180,9 @@ fn a_large_import_is_read_in_parts() {
     let talk = visit("1", &["p_robin"], Level::Open);
     save(&lock, &talk, entries.collect(), at(0)).expect("saved");
     let model = Standin::new("a");
-    let index = Index::open(&lock, Some(&model)).expect("an index");
+    let index = Index::open(&lock, Engine::Meaning(&model)).expect("an index");
     assert_eq!(model.read.get(), 100);
-    assert_eq!(index.learn().expect("a count"), 0);
+    assert_eq!(index.learn(&lock).expect("a count"), 0);
     assert_eq!(model.read.get(), 150);
 }
 

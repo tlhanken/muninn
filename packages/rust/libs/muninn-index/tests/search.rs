@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::fs;
 
-use muninn_index::{Hit, Index, Mode};
+use muninn_index::{Engine, Hit, Index, Mode};
 use muninn_store::{Home, NewEntry, Space, Visit, confirm, end, save};
 use muninn_transcript::Timestamp;
 use muninn_vocab::{Level, Origin, Trust};
@@ -49,7 +49,7 @@ fn say(home: &Home, visit: &Visit, by: &str, text: &str, level: Level) -> String
 
 fn find(home: &Home, visit: &Visit, question: &str, mode: Mode) -> Vec<Hit> {
     let lock = home.lock().expect("the lock");
-    let index = Index::open(&lock, None).expect("an index");
+    let index = Index::open(&lock, Engine::Words).expect("an index");
     index
         .find(&lock, visit, question, 100, mode, at(1))
         .expect("an answer")

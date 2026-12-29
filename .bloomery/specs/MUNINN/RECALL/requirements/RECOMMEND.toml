@@ -1,0 +1,30 @@
+schema_version = 1
+group = "RECOMMEND"
+
+[[requirements]]
+id = "MUNINN-RECALL-RECOMMEND-001"
+title = "Earlier requests count"
+manual = false
+design = "design/recommend.md"
+ears = { type = "event", trigger = "a program also sends what the person asked for before", system = "recall", action = "recommend trusted memories that fit all of it together" }
+
+[[requirements]]
+id = "MUNINN-RECALL-RECOMMEND-002"
+title = "The project counts"
+manual = false
+design = "design/recommend.md"
+ears = { type = "event", trigger = "a program names the project, or a request names a page", system = "recall", action = "recommend what is known about it, what is known about pages one link away, and what mentions the project" }
+
+[[requirements]]
+id = "MUNINN-RECALL-RECOMMEND-003"
+title = "Recommendations follow every rule"
+manual = false
+design = "design/recommend.md"
+ears = { type = "ubiquitous", system = "recall", action = "recommend only trusted memories from other conversations that the people present and the clearance allow, and never hint at a link that is hidden" }
+
+[[requirements]]
+id = "MUNINN-RECALL-RECOMMEND-004"
+title = "Nothing is offered twice"
+manual = false
+design = "design/recommend.md"
+ears = { type = "ubiquitous", system = "recall", action = "recommend at most five memories, each with its reason, and none that was seen or offered already" }

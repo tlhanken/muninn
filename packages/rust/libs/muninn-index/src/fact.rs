@@ -1,20 +1,17 @@
 //! Finds facts, and what was said that they rest on.
 
-use muninn_format::{Folder, Labels, Page, Resolution};
+use muninn_format::{Folder, Labels, Page, RelationLine, Resolution};
+use muninn_qmd::file_name;
+use muninn_rank::terms;
 use muninn_store::{Home, Locked, Result, Visit};
 use muninn_vocab::{Confidence, Flag, Level, Trust};
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter};
 
-use crate::access::access;
+use crate::access::{Table, access};
 use crate::meaning::digest;
-use crate::query::terms;
 use crate::{Index, Mode, sql};
 
-/// The fact is trusted and does not come from this conversation.
-pub(crate) const ELSEWHERE: &str = "AND entry.trust = ? AND NOT EXISTS (
-  SELECT 1 FROM evidence JOIN entry AS said ON said.id = evidence.entry
-  WHERE evidence.fact = entry.id AND said.session = ?)";
 /// How many letters may be offered about the people present.
 const PROFILE: usize = 1600;
 
@@ -120,7 +117,7 @@ impl Index<'_> {
     /// Selects facts that this conversation may see. The table is called
     /// `entry` here, so that the one access rule fits facts too.
     #[expect(clippy::too_many_arguments, reason = "the parts of one query")]
-    fn select(
+    pub(crate) fn select(
         &self,
         home: &Locked<'_>,
         visit: &Visit,
@@ -130,21 +127,14 @@ impl Index<'_> {
         order: &str,
         limit: usize,
     ) -> Result<Vec<FactHit>> {
-        let access = access(home, visit)?;
+        let access = access(home, visit, Table::Facts, mode)?;
         values.extend(access.values);
-        let extra = if mode == Mode::Automatic {
-            values.push(Value::Integer(Trust::Trusted as i64));
-            values.push(Value::Text(visit.slug()));
-            ELSEWHERE
-        } else {
-            ""
-        };
         values.push(Value::Integer(i64::try_from(limit).unwrap_or(i64::MAX)));
         let query = format!(
             "SELECT entry.id, entry.name, entry.space, entry.path, entry.line, entry.title,
                     entry.text, entry.since, entry.until, entry.conf, entry.level, entry.trust
              FROM fact AS entry {join}
-             WHERE {condition} AND {} {extra} ORDER BY {order}, entry.id LIMIT ?",
+             WHERE {condition} AND {} ORDER BY {order}, entry.id LIMIT ?",
             access.condition
         );
         let mut query = self.connection.prepare(&query).map_err(sql)?;
@@ -212,24 +202,12 @@ pub(crate) fn rebuild(connection: &Connection, home: &Home) -> Result<()> {
             for line in page.facts() {
                 if let Ok(fact) = line.value {
                     let text = fact.statement();
-                    place.add(connection, line.line, fact.id(), text, text, fact.labels())?;
+                    place.add(connection, line.line, fact.id(), text, None, fact.labels())?;
                 }
             }
             for line in page.relations() {
                 if let Ok(relation) = line.value {
-                    let target = match folder.resolve(relation.target()) {
-                        Resolution::Page(found) => {
-                            folder.page(found).and_then(|p| p.field("title"))
-                        }
-                        _ => None,
-                    };
-                    let target = target.unwrap_or_else(|| relation.target().to_owned());
-                    let verb = relation.note().unwrap_or(relation.relation());
-                    let verb = verb.replace('_', " ");
-                    let title = page.field("title").unwrap_or_default();
-                    let text = format!("{title} {verb} {target}");
-                    let (id, labels) = (relation.id(), relation.labels());
-                    place.add(connection, line.line, id, &text, &text, labels)?;
+                    place.add_relation(connection, &folder, line.line, &relation)?;
                 }
             }
         }
@@ -244,18 +222,9 @@ struct Place<'a> {
 }
 
 impl Place<'_> {
-    fn add(
-        &self,
-        connection: &Connection,
-        line: usize,
-        id: &str,
-        text: &str,
-        words: &str,
-        labels: &Labels,
-    ) -> Result<()> {
-        if labels.replaced_by.is_some() || labels.flag == Some(Flag::Suppressed) {
-            return Ok(());
-        }
+    /// The entries a fact rests on, when the first of their conversations
+    /// began, and the strictest level.
+    fn evidence(&self, connection: &Connection, labels: &Labels) -> Result<(Vec<i64>, i64, Level)> {
         let mut evidence: Vec<i64> = Vec::new();
         let (mut at, mut level) = (0, labels.level());
         for place in &labels.ev {
@@ -287,14 +256,55 @@ impl Place<'_> {
             );
             evidence.push(entry);
         }
+        Ok((evidence, at, level))
+    }
+
+    /// Files a relation as a sentence, with the page that it points to.
+    fn add_relation(
+        &self,
+        connection: &Connection,
+        folder: &Folder,
+        line: usize,
+        relation: &RelationLine,
+    ) -> Result<()> {
+        let found = match folder.resolve(relation.target()) {
+            Resolution::Page(found) => folder.page(found),
+            _ => None,
+        };
+        let target = found.and_then(|page| page.field("title"));
+        let target = target.unwrap_or_else(|| relation.target().to_owned());
+        let verb = relation.note().unwrap_or(relation.relation());
+        let title = self.page.field("title").unwrap_or_default();
+        let text = format!("{title} {} {target}", verb.replace('_', " "));
+        let page = found.and_then(|page| page.field("id"));
+        let (id, labels) = (relation.id(), relation.labels());
+        self.add(connection, line, id, &text, page.as_deref(), labels)
+    }
+
+    fn add(
+        &self,
+        connection: &Connection,
+        line: usize,
+        id: &str,
+        text: &str,
+        target: Option<&str>,
+        labels: &Labels,
+    ) -> Result<()> {
+        if labels.replaced_by.is_some() || labels.flag == Some(Flag::Suppressed) {
+            return Ok(());
+        }
+        let (evidence, at, level) = self.evidence(connection, labels)?;
         if evidence.is_empty() {
             return Ok(());
         }
         let title = self.page.field("title").unwrap_or_default();
         let about = self.page.field("id").unwrap_or_default();
+        let mut names = vec![title.to_owned()];
+        names.extend(self.page.aliases());
         let insert = "INSERT INTO fact
-            (path, space, line, name, about, title, text, since, until, conf, at, level, trust, digest)
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)";
+            (path, space, line, name, about, title, text, since, until, conf, at, level, trust, digest,
+             doc, names, target)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)";
         let values = params![
             self.path,
             self.space,
@@ -310,10 +320,13 @@ impl Place<'_> {
             level as i64,
             labels.trust() as i64,
             digest(&format!("{title}: {text}")),
+            file_name(&format!("{}:{id}", self.path)),
+            names.join("\n").to_lowercase(),
+            target,
         ];
         connection.execute(insert, values).map_err(sql)?;
         let fact = connection.last_insert_rowid();
-        let words = format!("{title} {} {words}", self.page.aliases().join(" "));
+        let words = format!("{title} {} {text}", self.page.aliases().join(" "));
         let insert = "INSERT INTO fact_words (rowid, text) VALUES (?1, ?2)";
         connection
             .execute(insert, params![fact, words])

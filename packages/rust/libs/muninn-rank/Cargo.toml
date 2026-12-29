@@ -1,0 +1,11 @@
+[dependencies]
+
+[lints]
+workspace = true
+
+[package]
+description = "Puts what was found in order, and picks the words that matter"
+edition.workspace = true
+license.workspace = true
+name = "muninn-rank"
+version.workspace = true

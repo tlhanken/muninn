@@ -6,7 +6,7 @@
 
 use std::collections::BTreeSet;
 
-use muninn_index::{FactHit, Found, Hit, Mode};
+use muninn_index::{FactHit, Found, Hit, Item, Mode, Recommended};
 use muninn_store::{Error, Home, NewEntry, Visit, end, save};
 use muninn_transcript::Timestamp;
 use muninn_vocab::{Level, Origin, Trust};
@@ -129,11 +129,23 @@ pub(crate) fn found_json(found: &Found) -> Value {
     json!({"facts": facts, "entries": entries})
 }
 
-/// The same, with what is known about the people present.
+/// The same, with what is known about the people present and what else may
+/// help.
 pub(crate) fn offered_json(found: &Found) -> Value {
     let mut answer = found_json(found);
     answer["profile"] = found.profile.iter().map(describe_fact).collect();
+    answer["recommended"] = found.recommended.iter().map(describe_recommended).collect();
     answer
+}
+
+fn describe_recommended(recommended: &Recommended) -> Value {
+    let (kind, mut value) = match &recommended.item {
+        Item::Fact(fact) => ("fact", describe_fact(fact)),
+        Item::Entry(hit) => ("entry", describe(hit)),
+    };
+    value["kind"] = json!(kind);
+    value["why"] = json!(recommended.why);
+    value
 }
 
 fn describe_fact(fact: &FactHit) -> Value {

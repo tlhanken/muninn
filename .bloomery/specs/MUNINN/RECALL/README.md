@@ -16,3 +16,5 @@ description: |
 - [Log](design/log.md)
 - [Fact](design/fact.md)
 - [Meaning](design/meaning.md)
+- [QMD](design/qmd.md)
+- [Recommend](design/recommend.md)

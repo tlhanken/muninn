@@ -3,6 +3,7 @@ muninn-catalog = { workspace = true }
 muninn-index = { workspace = true }
 muninn-meaning = { workspace = true }
 muninn-model = { workspace = true }
+muninn-qmd = { workspace = true }
 muninn-store = { workspace = true }
 muninn-transcript = { workspace = true }
 muninn-vocab = { workspace = true }

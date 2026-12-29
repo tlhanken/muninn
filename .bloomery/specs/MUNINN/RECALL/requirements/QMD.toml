@@ -1,0 +1,44 @@
+schema_version = 1
+group = "QMD"
+
+[[requirements]]
+id = "MUNINN-RECALL-QMD-001"
+title = "QMD gets only allowed folders"
+manual = false
+design = "design/qmd.md"
+ears = { type = "event", trigger = "a conversation asks something and QMD is set up", system = "recall", action = "let QMD search only the folders of memories that the people present, the clearance and the trust rules allow" }
+
+[[requirements]]
+id = "MUNINN-RECALL-QMD-002"
+title = "QMD never decides access"
+manual = false
+design = "design/qmd.md"
+ears = { type = "unwanted_behavior", trigger = "QMD returns something that the conversation may not see", system = "recall", action = "leave it out" }
+
+[[requirements]]
+id = "MUNINN-RECALL-QMD-003"
+title = "QMD holds copies only"
+manual = false
+design = "design/qmd.md"
+ears = { type = "ubiquitous", system = "index", action = "give QMD one small text file per memory, under a name that says nothing, and make them all again when they are deleted" }
+
+[[requirements]]
+id = "MUNINN-RECALL-QMD-004"
+title = "Imports do not block QMD"
+manual = false
+design = "design/qmd.md"
+ears = { type = "event", trigger = "QMD has not read every memory in the time it is given", system = "index", action = "let it go on the next time somebody asks" }
+
+[[requirements]]
+id = "MUNINN-RECALL-QMD-005"
+title = "QMD is kept running"
+manual = false
+design = "design/qmd.md"
+ears = { type = "ubiquitous", system = "search", action = "keep one QMD process and start another when it stopped or its index was deleted" }
+
+[[requirements]]
+id = "MUNINN-RECALL-QMD-006"
+title = "A broken QMD is named"
+manual = false
+design = "design/qmd.md"
+ears = { type = "unwanted_behavior", trigger = "QMD cannot be started", system = "search", action = "stop with an error that says why" }

@@ -5,9 +5,10 @@ use std::path::Path;
 use std::time::Instant;
 
 use muninn_catalog::catalog;
-use muninn_index::{Hit, Index, Mode};
+use muninn_index::{Engine, Hit, Index, Mode};
 use muninn_meaning::Meaning;
 use muninn_model::Model;
+use muninn_qmd::{Qmd, Settings};
 use muninn_store::{Home, NewEntry, Result, Visit, end, save};
 use muninn_transcript::Timestamp;
 
@@ -24,17 +25,20 @@ pub enum Method {
     Automatic,
     /// Search by words and meaning.
     Meaning,
+    /// Search with QMD.
+    Qmd,
     /// The best search there is, with the facts that a model has filed.
     Facts,
 }
 
 impl Method {
     /// Every method, plainest first.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Nothing,
         Self::Search,
         Self::Automatic,
         Self::Meaning,
+        Self::Qmd,
         Self::Facts,
     ];
 
@@ -45,6 +49,7 @@ impl Method {
             Self::Search => "plain search",
             Self::Automatic => "offered by itself",
             Self::Meaning => "words and meaning",
+            Self::Qmd => "QMD",
             Self::Facts => "search with facts",
         }
     }
@@ -77,6 +82,8 @@ pub struct Outcome {
 pub struct Helpers<'a> {
     /// Finds what means the same in other words.
     pub meaning: Option<&'a dyn Meaning>,
+    /// Where QMD is. It searches in place of the model above.
+    pub qmd: Option<&'a Settings>,
     /// Files facts.
     pub model: Option<&'a dyn Model>,
 }
@@ -101,24 +108,33 @@ pub fn run(
     let questions = golden.questions.iter().filter(|q| gate || !q.held_out);
     let questions: Vec<_> = questions.collect();
     let mut outcomes = Vec::new();
-    let mut ask_all = |method| -> Result<()> {
+    let folder = home.root().join(muninn_qmd::FOLDER);
+    let qmd = helpers
+        .qmd
+        .map(|settings| Qmd::open(settings.clone(), folder));
+    let qmd = qmd.transpose()?;
+    let best = engine(&helpers, qmd.as_ref());
+    let mut ask_all = |method, engine| -> Result<()> {
         for question in &questions {
-            outcomes.push(ask(&home, question, method, limit, after, &keys, helpers)?);
+            outcomes.push(ask(&home, question, method, limit, after, &keys, engine)?);
         }
         Ok(())
     };
     for method in [Method::Nothing, Method::Search, Method::Automatic] {
-        ask_all(method)?;
+        ask_all(method, Engine::Words)?;
     }
     if helpers.meaning.is_some() {
-        ask_all(Method::Meaning)?;
+        ask_all(Method::Meaning, engine(&helpers, None))?;
+    }
+    if qmd.is_some() {
+        ask_all(Method::Qmd, best)?;
     }
     // Filed last, so that the methods above cannot use the facts.
     let mut filed = None;
     if let Some(model) = helpers.model {
         let summary = catalog(&home, model, usize::MAX, after)?;
         filed = Some((model.name().to_owned(), summary));
-        ask_all(Method::Facts)?;
+        ask_all(Method::Facts, best)?;
     }
     Ok(Report {
         revision: golden.revision.clone(),
@@ -127,6 +143,15 @@ pub fn run(
         filed,
         outcomes,
     })
+}
+
+/// The best there is: QMD, or the small model, or words alone.
+fn engine<'a>(helpers: &Helpers<'a>, qmd: Option<&'a Qmd>) -> Engine<'a> {
+    match (qmd, helpers.meaning) {
+        (Some(qmd), _) => Engine::Qmd(qmd),
+        (None, Some(meaning)) => Engine::Meaning(meaning),
+        (None, None) => Engine::Words,
+    }
 }
 
 /// Saves every conversation and returns the key of each stored entry.
@@ -174,7 +199,7 @@ fn ask(
     limit: usize,
     now: Timestamp,
     keys: &BTreeMap<String, String>,
-    helpers: Helpers<'_>,
+    engine: Engine<'_>,
 ) -> Result<Outcome> {
     let visit = Visit {
         session: format!("{} {}", question.id, method.name()),
@@ -185,9 +210,9 @@ fn ask(
     let mut facts = Vec::new();
     let hits = match method {
         Method::Nothing => Vec::new(),
-        Method::Meaning | Method::Facts => {
+        Method::Meaning | Method::Qmd | Method::Facts => {
             let home = home.lock()?;
-            let index = Index::open(&home, helpers.meaning)?;
+            let index = Index::open(&home, engine)?;
             let found = index.recall(&home, &visit, &question.ask, limit, Mode::Search, now)?;
             facts = found.facts;
             found.entries
@@ -236,5 +261,5 @@ fn find(
     now: Timestamp,
 ) -> Result<Vec<Hit>> {
     let home = home.lock()?;
-    Index::open(&home, None)?.find(&home, visit, question, limit, mode, now)
+    Index::open(&home, Engine::Words)?.find(&home, visit, question, limit, mode, now)
 }

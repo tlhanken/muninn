@@ -1,11 +1,11 @@
-//! A home together with the small model that finds the same meaning in other
-//! words, if there is one.
+//! A home together with what searches it, if there is anything besides words.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use muninn_index::Index;
-use muninn_meaning::{Meaning, MiniLm};
+use muninn_index::{Engine, Index};
+use muninn_meaning::MiniLm;
+use muninn_qmd::Qmd;
 use muninn_store::{Error, Home, Locked};
 use serde::Deserialize;
 
@@ -20,23 +20,43 @@ struct Settings {
 pub(crate) struct Memory {
     pub(crate) home: Home,
     meaning: Option<Arc<MiniLm>>,
+    qmd: Option<Arc<Qmd>>,
 }
 
 impl Memory {
-    /// Loads the model that `registry/meaning.toml` names. Without that file,
-    /// only words are searched.
+    /// Starts QMD if `registry/qmd.toml` says where it is, or else loads the
+    /// model that `registry/meaning.toml` names. Without either, only words
+    /// are searched.
     pub(crate) fn open(home: Home) -> Result<Self, Error> {
+        let path = home.root().join("registry/qmd.toml");
+        if path.exists() {
+            let folder = home.root().join(muninn_qmd::FOLDER);
+            let qmd = Qmd::open(muninn_disk::file::read_toml(&path)?, folder)?;
+            return Ok(Self {
+                home,
+                meaning: None,
+                qmd: Some(Arc::new(qmd)),
+            });
+        }
         let path = home.root().join("registry/meaning.toml");
         let mut meaning = None;
         if path.exists() {
             let settings: Settings = muninn_disk::file::read_toml(&path)?;
             meaning = Some(Arc::new(MiniLm::open(&settings.folder)?));
         }
-        Ok(Self { home, meaning })
+        Ok(Self {
+            home,
+            meaning,
+            qmd: None,
+        })
     }
 
     pub(crate) fn index(&self, home: &Locked<'_>) -> Result<Index<'_>, Error> {
-        let meaning = self.meaning.as_deref();
-        Index::open(home, meaning.map(|meaning| meaning as &dyn Meaning))
+        let engine = match (self.qmd.as_deref(), self.meaning.as_deref()) {
+            (Some(qmd), _) => Engine::Qmd(qmd),
+            (None, Some(meaning)) => Engine::Meaning(meaning),
+            (None, None) => Engine::Words,
+        };
+        Index::open(home, engine)
     }
 }
