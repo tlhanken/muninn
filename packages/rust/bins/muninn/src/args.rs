@@ -1,8 +1,9 @@
 //! Reads the command line.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
+use muninn_model::{Cloud, Settings};
 use muninn_store::{Home, Visit};
 use muninn_vocab::Level;
 
@@ -20,6 +21,8 @@ const VALUES: &[&str] = &[
     "session",
     "socket",
     "gate-user",
+    "model",
+    "again",
 ];
 /// Options that stand alone.
 const SWITCHES: &[&str] = &["gate"];
@@ -74,6 +77,12 @@ impl Args {
         let invalid = |_| Failure::Usage("--limit should be a number".to_owned());
         self.option("limit")
             .map_or(Ok(5), |n| n.parse().map_err(invalid))
+    }
+
+    /// The model in this settings file.
+    pub(crate) fn model(&self, usual: &Path) -> Result<Cloud, Failure> {
+        let path = self.option("model").map_or(usual, Path::new);
+        Ok(Cloud::new(Settings::read(path)?)?)
     }
 
     pub(crate) fn home_folder(&self) -> Result<PathBuf, Failure> {

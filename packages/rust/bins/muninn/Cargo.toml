@@ -3,9 +3,11 @@ base64 = { workspace = true }
 http-body-util = { workspace = true }
 hyper = { workspace = true }
 hyper-util = { workspace = true }
+muninn-catalog = { workspace = true }
 muninn-eval = { workspace = true }
 muninn-format = { workspace = true }
 muninn-index = { workspace = true }
+muninn-model = { workspace = true }
 muninn-store = { workspace = true }
 muninn-transcript = { workspace = true }
 muninn-vocab = { workspace = true }

@@ -6,7 +6,7 @@
 
 use std::collections::BTreeSet;
 
-use muninn_index::{Hit, Index, Mode};
+use muninn_index::{FactHit, Found, Hit, Index, Mode};
 use muninn_store::{Error, Home, NewEntry, Visit, end, save};
 use muninn_transcript::Timestamp;
 use muninn_vocab::{Level, Origin, Trust};
@@ -107,9 +107,11 @@ fn answer(home: &Home, text: &str) -> Result<Value, Error> {
             let visit = visit(session, people, clearance)?;
             let index = Index::open(&home)?;
             let limit = limit.unwrap_or(5);
-            let hits = index.find(&home, &visit, &question, limit, mode, now())?;
-            let entries: Vec<_> = hits.iter().map(describe).collect();
-            Ok(json!({"ok": true, "entries": entries}))
+            let found = index.recall(&home, &visit, &question, limit, mode, now())?;
+            let mut answer = found_json(&found);
+            answer["ok"] = json!(true);
+            answer["profile"] = found.profile.iter().map(describe_fact).collect();
+            Ok(answer)
         }
         Request::End { session, people } => {
             let closed = end(&home, &visit(session, people, None)?, now())?;
@@ -118,8 +120,29 @@ fn answer(home: &Home, text: &str) -> Result<Value, Error> {
     }
 }
 
-/// An entry as clients see it.
-pub(crate) fn describe(hit: &Hit) -> Value {
+/// Facts and entries as clients see them.
+pub(crate) fn found_json(found: &Found) -> Value {
+    let facts: Vec<_> = found.facts.iter().map(describe_fact).collect();
+    let entries: Vec<_> = found.entries.iter().map(describe).collect();
+    json!({"facts": facts, "entries": entries})
+}
+
+fn describe_fact(fact: &FactHit) -> Value {
+    json!({
+        "id": fact.id,
+        "file": fact.path,
+        "line": fact.line,
+        "about": fact.about,
+        "text": fact.text,
+        "since": fact.since,
+        "until": fact.until,
+        "confidence": fact.confidence.as_str(),
+        "trusted": fact.trust == Trust::Trusted,
+        "from": fact.evidence,
+    })
+}
+
+fn describe(hit: &Hit) -> Value {
     json!({
         "id": format!("{}#m_{}", hit.episode, hit.number),
         "file": hit.path,

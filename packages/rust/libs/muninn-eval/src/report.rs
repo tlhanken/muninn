@@ -3,6 +3,8 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
+use muninn_catalog::Summary;
+
 use crate::{Method, Outcome};
 
 /// The results of one run.
@@ -14,6 +16,8 @@ pub struct Report {
     pub limit: usize,
     /// Whether held-out questions were asked.
     pub gate: bool,
+    /// The model that filed facts, and what it did.
+    pub filed: Option<(String, Summary)>,
     /// Every question with every method.
     pub outcomes: Vec<Outcome>,
 }
@@ -39,6 +43,14 @@ impl Report {
                 .map(|key| (o.question.as_str(), key.as_str()))
         });
         leaked.collect()
+    }
+
+    /// The methods that were used.
+    fn methods(&self) -> Vec<Method> {
+        let mut methods: Vec<_> = self.outcomes.iter().map(|o| o.method).collect();
+        methods.sort_unstable();
+        methods.dedup();
+        methods
     }
 
     /// The share of results that the questions did not need, in percent.
@@ -67,32 +79,42 @@ impl fmt::Display for Report {
         writeln!(f, "- Held-out questions: {held_out}")?;
         writeln!(f, "- Results per question: up to {}", self.limit)?;
         writeln!(f, "- Answering model: none. Judging model: none")?;
+        if let Some((model, done)) = &self.filed {
+            let dollars = f64::from(u32::try_from(done.cost).unwrap_or(u32::MAX)) / 1e6;
+            write!(f, "- Facts filed by {model}: {} kept, ", done.kept)?;
+            write!(
+                f,
+                "{} known already, {} refused, ",
+                done.repeated, done.refused
+            )?;
+            writeln!(f, "{} episodes failed, ${dollars:.4}", done.failed.len())?;
+        }
         writeln!(f, "- Leaks: {}\n", self.leaks().len())?;
         write!(f, "| Category |")?;
-        for method in Method::ALL {
+        for method in self.methods() {
             write!(f, " {} |", method.name())?;
         }
-        writeln!(f, "\n| --- | --- | --- | --- |")?;
+        writeln!(f, "\n| --- |{}", " --- |".repeat(self.methods().len()))?;
         let categories: BTreeSet<_> = self.outcomes.iter().map(|o| &o.category).collect();
         for category in categories {
             write!(f, "| {category} |")?;
-            for method in Method::ALL {
+            for method in self.methods() {
                 let (right, all) = self.score(method, Some(category));
                 write!(f, " {right} of {all} |")?;
             }
             writeln!(f)?;
         }
         write!(f, "| **All** |")?;
-        for method in Method::ALL {
+        for method in self.methods() {
             let (right, all) = self.score(method, None);
             write!(f, " **{right} of {all}** |")?;
         }
         write!(f, "\n| Results not needed |")?;
-        for method in Method::ALL {
+        for method in self.methods() {
             write!(f, " {} % |", self.noise(method))?;
         }
         write!(f, "\n| Time, half and 95 % |")?;
-        for method in Method::ALL {
+        for method in self.methods() {
             let (half, most) = self.times(method);
             write!(f, " {:.1} and {:.1} ms |", ms(half), ms(most))?;
         }

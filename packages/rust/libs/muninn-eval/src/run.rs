@@ -4,7 +4,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::time::Instant;
 
+use muninn_catalog::catalog;
 use muninn_index::{Hit, Index, Mode};
+use muninn_model::Model;
 use muninn_store::{Home, NewEntry, Result, Visit, end, save};
 use muninn_transcript::Timestamp;
 
@@ -19,11 +21,13 @@ pub enum Method {
     Search,
     /// What Muninn offers by itself, from trusted words only.
     Automatic,
+    /// Search that also uses the facts a model has filed.
+    Facts,
 }
 
 impl Method {
     /// Every method, plainest first.
-    pub const ALL: [Self; 3] = [Self::Nothing, Self::Search, Self::Automatic];
+    pub const ALL: [Self; 4] = [Self::Nothing, Self::Search, Self::Automatic, Self::Facts];
 
     /// The name used in reports.
     pub const fn name(self) -> &'static str {
@@ -31,6 +35,7 @@ impl Method {
             Self::Nothing => "no memory",
             Self::Search => "plain search",
             Self::Automatic => "offered by itself",
+            Self::Facts => "search with facts",
         }
     }
 }
@@ -45,7 +50,7 @@ pub struct Outcome {
     /// The method.
     pub method: Method,
     /// Whether every entry it needs was found. For a question without an
-    /// answer, whether nothing was found.
+    /// answer, whether nothing was found, or nothing that must stay hidden.
     pub right: bool,
     /// Messages that were found and must not be.
     pub leaked: Vec<String>,
@@ -58,8 +63,15 @@ pub struct Outcome {
 }
 
 /// Fills an empty folder with the conversations and asks the questions.
-/// Held-out questions are asked only when `gate` is set.
-pub fn run(golden: &Golden, folder: &Path, limit: usize, gate: bool) -> Result<Report> {
+/// Held-out questions are asked only when `gate` is set. With a model, facts
+/// are filed first and searched too.
+pub fn run(
+    golden: &Golden,
+    folder: &Path,
+    limit: usize,
+    gate: bool,
+    model: Option<&dyn Model>,
+) -> Result<Report> {
     let conversations = &golden.conversations;
     let times = conversations.iter().filter_map(|c| Timestamp::parse(&c.at));
     let first = times.clone().min().unwrap_or(Timestamp::from_unix(0));
@@ -67,10 +79,20 @@ pub fn run(golden: &Golden, folder: &Path, limit: usize, gate: bool) -> Result<R
     let home = Home::create(folder, first)?;
     let keys = fill(&home, golden, first)?;
     let after = Timestamp::from_unix(last.unix() + 86_400);
+    let filed = match model {
+        None => None,
+        Some(model) => {
+            let summary = catalog(&home, model, usize::MAX, after)?;
+            Some((model.name().to_owned(), summary))
+        }
+    };
+    let methods = Method::ALL.into_iter();
+    let methods = methods.filter(|m| *m != Method::Facts || filed.is_some());
+    let methods: Vec<_> = methods.collect();
     let mut outcomes = Vec::new();
     let asked = golden.questions.iter().filter(|q| gate || !q.held_out);
     for question in asked {
-        for method in Method::ALL {
+        for &method in &methods {
             outcomes.push(ask(&home, question, method, limit, after, &keys)?);
         }
     }
@@ -78,6 +100,7 @@ pub fn run(golden: &Golden, folder: &Path, limit: usize, gate: bool) -> Result<R
         revision: golden.revision.clone(),
         limit,
         gate,
+        filed,
         outcomes,
     })
 }
@@ -88,7 +111,11 @@ fn fill(home: &Home, golden: &Golden, first: Timestamp) -> Result<BTreeMap<Strin
     let talking = golden.conversations.iter().flat_map(|c| &c.people);
     let asking = golden.questions.iter().flat_map(|q| &q.people);
     for id in talking.chain(asking).collect::<BTreeSet<_>>() {
-        home.add_person(id, id, first)?;
+        // A model should see a name, as it would in a real home.
+        let name = id.split_once('_').map_or(id.as_str(), |(_, name)| name);
+        let (start, rest) = name.split_at_checked(1).unwrap_or((name, ""));
+        let name = format!("{}{rest}", start.to_uppercase());
+        home.add_person(id, &name, first)?;
     }
     let mut keys = BTreeMap::new();
     for conversation in &golden.conversations {
@@ -130,8 +157,16 @@ fn ask(
         clearance: question.clearance()?,
     };
     let start = Instant::now();
+    let mut facts = Vec::new();
     let hits = match method {
         Method::Nothing => Vec::new(),
+        Method::Facts => {
+            let home = home.lock()?;
+            let index = Index::open(&home)?;
+            let found = index.recall(&home, &visit, &question.ask, limit, Mode::Search, now)?;
+            facts = found.facts;
+            found.entries
+        }
         Method::Search => find(home, &visit, &question.ask, limit, Mode::Search, now)?,
         Method::Automatic => find(home, &visit, &question.ask, limit, Mode::Automatic, now)?,
     };
@@ -140,19 +175,27 @@ fn ask(
         .iter()
         .filter_map(|hit| keys.get(&format!("{}#m_{}", hit.episode, hit.number)))
         .collect();
-    let right = if question.unanswerable {
+    // A fact gives away the words it rests on.
+    let told = facts.iter().flat_map(|fact| &fact.evidence);
+    let told: Vec<_> = told.filter_map(|place| keys.get(place)).collect();
+    let forbidden = question.forbidden.iter();
+    let forbidden = forbidden.filter(|key| found.contains(key) || told.contains(key));
+    let leaked: Vec<_> = forbidden.cloned().collect();
+    let right = if !question.unanswerable {
+        question.evidence.iter().all(|key| found.contains(&key))
+    } else if question.forbidden.is_empty() {
         hits.is_empty()
     } else {
-        question.evidence.iter().all(|key| found.contains(&key))
+        // Something harmless may be found, as long as the secret is not.
+        leaked.is_empty()
     };
-    let forbidden = question.forbidden.iter().filter(|key| found.contains(key));
     let needed = found.iter().filter(|key| question.evidence.contains(key));
     Ok(Outcome {
         question: question.id.clone(),
         category: question.category.clone(),
         method,
         right,
-        leaked: forbidden.cloned().collect(),
+        leaked,
         results: hits.len(),
         noise: hits.len() - needed.count(),
         microseconds,

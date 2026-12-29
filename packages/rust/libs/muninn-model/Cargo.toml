@@ -1,0 +1,20 @@
+[dependencies]
+muninn-disk = { workspace = true }
+muninn-vocab = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+toml = { workspace = true }
+ureq = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
+[lints]
+workspace = true
+
+[package]
+description = "Asks a language model for an answer in a fixed shape"
+edition.workspace = true
+license.workspace = true
+name = "muninn-model"
+version.workspace = true

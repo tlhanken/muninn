@@ -32,3 +32,33 @@
 
 Recorded on 2026-12-29 with a debug build. The conversations are made up, and too few to
 say how Muninn does with real ones. Times depend on the computer.
+
+
+# The larger set
+
+One hundred held-out questions, in `golden-100`. Many are worded on purpose so that they
+share no words with the answer, which is what word search cannot do.
+
+- Questions: 100, revision 381eb90bc2de
+- Held-out questions: included
+- Results per question: up to 5
+- Answering model: none. Judging model: none
+- Leaks: 0
+
+| Category | no memory | plain search | offered by itself |
+| --- | --- | --- | --- |
+| changed | 0 of 10 | 9 of 10 | 9 of 10 |
+| direct | 0 of 20 | 20 of 20 | 20 of 20 |
+| no answer | 8 of 8 | 6 of 8 | 6 of 8 |
+| privacy | 11 of 12 | 12 of 12 | 12 of 12 |
+| reworded | 0 of 37 | 1 of 37 | 1 of 37 |
+| two facts | 0 of 9 | 6 of 9 | 6 of 9 |
+| untrusted source | 0 of 4 | 4 of 4 | 0 of 4 |
+| **All** | **19 of 100** | **58 of 100** | **54 of 100** |
+| Results not needed | 0 % | 74 % | 75 % |
+| Time, half and 95 % | 0.0 and 0.0 ms | 2.9 and 3.6 ms | 2.9 and 3.5 ms |
+
+"Offered by itself" leaves out untrusted sources on purpose.
+
+Recorded on 2026-12-29 with a debug build. No language model has been run on it yet. Filed
+facts have to get at least 68 right without a leak to stay. That margin is an assumed default.

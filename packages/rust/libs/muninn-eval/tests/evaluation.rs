@@ -4,6 +4,9 @@ use std::fs;
 use std::path::Path;
 
 use muninn_eval::{Golden, Method, Report, run};
+use muninn_model::{Ask, Model, Reply};
+use muninn_vocab::Level;
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 fn golden() -> Golden {
@@ -13,7 +16,7 @@ fn golden() -> Golden {
 
 fn evaluate(golden: &Golden, gate: bool) -> Report {
     let folder = TempDir::new().expect("a folder");
-    run(golden, &folder.path().join("home"), 5, gate).expect("a report")
+    run(golden, &folder.path().join("home"), 5, gate, None).expect("a report")
 }
 
 #[cfg_attr(any(), bloomery("MUNINN-EVAL-RUN-001"))]
@@ -54,6 +57,82 @@ fn held_out_questions_wait_for_the_gate() {
     assert!(held_out > 0);
     let count = |gate| evaluate(&golden, gate).score(Method::Search, None).1;
     assert_eq!(count(true) - count(false), held_out);
+}
+
+#[test]
+fn the_larger_set_is_held_out_as_a_whole() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("golden-100");
+    let golden = Golden::load(&folder).expect("the golden set");
+    assert_eq!(golden.questions.len(), 100);
+    assert!(golden.questions.iter().all(|q| q.held_out));
+    assert_eq!(evaluate(&golden, true).leaks(), []);
+}
+
+/// Files the one fact that word search alone cannot use.
+struct Standin;
+
+impl Model for Standin {
+    fn name(&self) -> &'static str {
+        "standin"
+    }
+    fn clearance(&self) -> Level {
+        Level::Private
+    }
+    fn daily_limit(&self) -> u64 {
+        1_000_000
+    }
+    fn ask(&self, ask: &Ask<'_>) -> muninn_store::Result<Reply> {
+        let text: Value = serde_json::from_str(ask.text).expect("JSON");
+        let entries = text["entries"].as_array().into_iter().flatten();
+        let mut tea =
+            entries.filter(|e| e["text"].as_str().is_some_and(|t| t.contains("likes tea")));
+        let facts: Vec<_> = tea
+            .next()
+            .into_iter()
+            .map(|e| {
+                json!({
+                    "about": "Robin", "statement": "Robin has a favourite drink, tea",
+                    "since": null, "until": null, "entry": e["entry"], "quote": "likes tea",
+                })
+            })
+            .collect();
+        let entities = json!([{"name": "Robin", "type": "person"}]);
+        let answer = json!({"entities": entities, "facts": facts, "relations": []});
+        Ok(Reply {
+            answer: Ok(answer),
+            input: 1,
+            output: 1,
+            cost: 2500,
+        })
+    }
+}
+
+#[cfg_attr(any(), bloomery("MUNINN-EVAL-FACTS-001"))]
+#[test]
+fn filed_facts_are_measured_next_to_plain_search() {
+    let folder = TempDir::new().expect("a folder");
+    fs::write(folder.path().join("conversations.toml"), CONVERSATION).expect("a file");
+    let question = "[[question]]\nid = \"q\"\ncategory = \"reworded\"\nask = \"Any favourite drink?\"\npeople = [\"p_robin\"]\nevidence = [\"tea\"]\n";
+    let leak = "[[question]]\nid = \"l\"\ncategory = \"privacy\"\nask = \"favourite drink\"\npeople = [\"p_robin\"]\nunanswerable = true\nforbidden = [\"tea\"]\n";
+    fs::write(
+        folder.path().join("questions.toml"),
+        format!("{question}{leak}"),
+    )
+    .expect("a file");
+    let golden = Golden::load(folder.path()).expect("a golden set");
+    let home = folder.path().join("home");
+    let report = run(&golden, &home, 5, false, Some(&Standin)).expect("a report");
+    assert_eq!(report.score(Method::Search, Some("reworded")), (0, 1));
+    assert_eq!(report.score(Method::Facts, Some("reworded")), (1, 1));
+    // What a fact gives away counts as a leak too.
+    assert_eq!(report.leaks(), [("l", "tea")]);
+    let page = report.to_string();
+    let filed =
+        "Facts filed by standin: 1 kept, 0 known already, 0 refused, 0 episodes failed, $0.0025";
+    assert!(
+        page.contains(filed) && page.contains("| search with facts |"),
+        "{page}"
+    );
 }
 
 const CONVERSATION: &str = "[[conversation]]\nsession = \"1\"\nat = \"2026-01-01T00:00:00Z\"\npeople = [\"p_robin\"]\n[[conversation.message]]\nkey = \"tea\"\nby = \"p_robin\"\ntext = \"likes tea\"\n";

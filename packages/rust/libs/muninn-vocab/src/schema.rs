@@ -2,17 +2,19 @@
 
 use serde_json::{Value, json};
 
-use crate::{PageType, Relation, Via};
+use crate::{PageType, Relation};
 
 /// The JSON Schema for extraction, built from the vocabulary.
 ///
-/// Every item carries a verbatim quote, so code can check it against the
-/// conversation before anything is written.
+/// Every item names an entry and quotes it word for word, so code can check it
+/// against the conversation before anything is written. Who said it, how it
+/// arrived and whether it is trusted are never asked: code reads them from the
+/// entry.
 pub fn extraction_schema() -> Value {
     let page_types: Vec<_> = PageType::ALL.iter().map(|t| t.as_str()).collect();
     let relations: Vec<_> = Relation::ALL.iter().map(|r| r.as_str()).collect();
-    let via: Vec<_> = Via::ALL.iter().map(|v| v.as_str()).collect();
-    let text = json!({ "type": "string", "minLength": 1 });
+    let text = json!({ "type": "string" });
+    let entry = json!({ "type": "integer" });
     let optional = json!({ "type": ["string", "null"] });
 
     json!({
@@ -24,22 +26,22 @@ pub fn extraction_schema() -> Value {
         "properties": {
             "entities": list(json!({
                 "name": text,
-                "type": { "enum": page_types },
-                "quote": text,
+                "type": { "type": "string", "enum": page_types },
             })),
             "facts": list(json!({
                 "about": text,
                 "statement": text,
-                "via": { "enum": via },
                 "since": optional,
                 "until": optional,
+                "entry": entry,
                 "quote": text,
             })),
             "relations": list(json!({
                 "from": text,
-                "relation": { "enum": relations },
+                "relation": { "type": "string", "enum": relations },
                 "note": optional,
                 "to": text,
+                "entry": entry,
                 "quote": text,
             })),
         },

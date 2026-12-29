@@ -173,6 +173,43 @@ impl Page {
         self.add(RELATIONS, relation);
     }
 
+    /// Replaces the relation with the same ID, as [`Page::replace_fact`] does.
+    pub fn replace_relation(&mut self, relation: &RelationLine) -> bool {
+        let found = self.relations().into_iter().find(|entry| {
+            let value = entry.value.as_ref();
+            value.is_ok_and(|r| r.id() == relation.id())
+        });
+        let Some(line) = found.and_then(|entry| self.lines.get_mut(entry.line - 1)) else {
+            return false;
+        };
+        *line = format!("{relation}{}", ending(line));
+        true
+    }
+
+    /// Takes out the fact or relation with this ID. Returns whether there was
+    /// one.
+    pub fn remove(&mut self, id: &str) -> bool {
+        let is_it = |found: Option<&str>| found == Some(id);
+        let facts = self.facts().into_iter();
+        let fact = facts
+            .filter(|f| is_it(f.value.as_ref().ok().map(Fact::id)))
+            .map(|f| f.line);
+        let relations = self.relations().into_iter();
+        let relation = relations
+            .filter(|r| is_it(r.value.as_ref().ok().map(RelationLine::id)))
+            .map(|r| r.line);
+        let line = fact.chain(relation).next();
+        if let Some(line) = line {
+            self.lines.remove(line - 1);
+        }
+        line.is_some()
+    }
+
+    /// Adds a fact that is no longer true at the end of History.
+    pub fn add_history(&mut self, fact: &Fact) {
+        self.add(HISTORY, fact);
+    }
+
     fn body_lines(&self) -> impl Iterator<Item = (usize, &str)> {
         let lines = self.lines.iter().map(|line| content(line));
         lines.enumerate().skip(self.body)

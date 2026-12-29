@@ -8,26 +8,53 @@ use std::time::UNIX_EPOCH;
 use muninn_store::{Error, Home, Result, Space};
 use rusqlite::{Connection, params};
 
-use crate::sql;
+use crate::{fact, sql};
 
 /// Reads files that are new or changed, and forgets those that are gone.
 pub(crate) fn sync(connection: &Connection, home: &Home) -> Result<()> {
     let transaction = connection.unchecked_transaction().map_err(sql)?;
     let mut known = known(connection).map_err(sql)?;
+    let mut changed = false;
+    let mut pages = Vec::new();
     for space in home.spaces()? {
+        let folder = space.pages_folder();
+        if folder.is_dir() {
+            for file in fs::read_dir(&folder).map_err(Error::io(&folder))? {
+                let path = file.map_err(Error::io(&folder))?.path();
+                if path.extension().is_some_and(|e| e == "md") {
+                    pages.push((space.clone(), path));
+                }
+            }
+        }
         for path in space.transcripts()? {
             let name = path.strip_prefix(home.root()).unwrap_or(&path);
             let name = name.to_string_lossy().into_owned();
             let state = state(&path)?;
             if known.remove(&name).as_ref() != Some(&state) {
+                changed = true;
                 forget(connection, &name).map_err(sql)?;
                 // A damaged file is left out here, and `verify` names it.
                 add(connection, &space, &path, &name, &state)?;
             }
         }
     }
+    for (space, path) in &pages {
+        let name = path.strip_prefix(home.root()).unwrap_or(path);
+        let name = name.to_string_lossy().into_owned();
+        let state = state(path)?;
+        if known.remove(&name).as_ref() != Some(&state) {
+            changed = true;
+            forget(connection, &name).map_err(sql)?;
+            remember(connection, space, &name, &state)?;
+        }
+    }
     for name in known.keys() {
+        changed = true;
         forget(connection, name).map_err(sql)?;
+    }
+    // A fact depends on the entries it rests on, so all are read again.
+    if changed {
+        fact::rebuild(connection, home)?;
     }
     transaction.commit().map_err(sql)
 }
@@ -60,6 +87,13 @@ fn forget(connection: &Connection, name: &str) -> rusqlite::Result<()> {
     Ok(())
 }
 
+fn remember(connection: &Connection, space: &Space, name: &str, state: &State) -> Result<()> {
+    let insert = "INSERT INTO file (path, space, size, changed) VALUES (?1, ?2, ?3, ?4)";
+    let values = params![name, space.name(), state.0, state.1];
+    connection.execute(insert, values).map_err(sql)?;
+    Ok(())
+}
+
 fn add(
     connection: &Connection,
     space: &Space,
@@ -67,12 +101,7 @@ fn add(
     name: &str,
     state: &State,
 ) -> Result<()> {
-    connection
-        .execute(
-            "INSERT INTO file (path, space, size, changed) VALUES (?1, ?2, ?3, ?4)",
-            params![name, space.name(), state.0, state.1],
-        )
-        .map_err(sql)?;
+    remember(connection, space, name, state)?;
     let Ok(transcript) = Space::transcript(path) else {
         return Ok(());
     };

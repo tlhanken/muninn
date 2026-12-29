@@ -1,0 +1,37 @@
+schema_version = 1
+group = "FACT"
+
+[[requirements]]
+id = "MUNINN-CATALOG-FACT-001"
+title = "Every fact cites its entry"
+manual = false
+design = "design/fact.md"
+ears = { type = "ubiquitous", system = "cataloger", action = "write the entry, speaker, date, level and trust of its source on every fact" }
+
+[[requirements]]
+id = "MUNINN-CATALOG-FACT-002"
+title = "No quote, no fact"
+manual = false
+design = "design/fact.md"
+ears = { type = "unwanted_behavior", trigger = "a proposed fact quotes words that are not in the entry it names", system = "cataloger", action = "refuse the fact" }
+
+[[requirements]]
+id = "MUNINN-CATALOG-FACT-003"
+title = "No invented numbers"
+manual = false
+design = "design/fact.md"
+ears = { type = "unwanted_behavior", trigger = "a proposed fact holds a number that its entry and dates do not", system = "cataloger", action = "refuse the fact" }
+
+[[requirements]]
+id = "MUNINN-CATALOG-FACT-004"
+title = "Each run leaves a record"
+manual = false
+design = "design/fact.md"
+ears = { type = "event", trigger = "an episode is cataloged", system = "cataloger", action = "list what was kept and what was refused in a plain file next to the transcript" }
+
+[[requirements]]
+id = "MUNINN-CATALOG-FACT-005"
+title = "Filing is one command"
+manual = false
+design = "design/fact.md"
+ears = { type = "event", trigger = "a person runs the catalog command", system = "command line", action = "file facts from every closed episode that has none and report the cost" }

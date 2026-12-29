@@ -1,0 +1,16 @@
+schema_version = 1
+group = "ASK"
+
+[[requirements]]
+id = "MUNINN-MODEL-ASK-001"
+title = "Busy providers get another try"
+manual = false
+design = "design/ask.md"
+ears = { type = "unwanted_behavior", trigger = "a provider is busy", system = "model connection", action = "wait as long as it asks and try again a few times" }
+
+[[requirements]]
+id = "MUNINN-MODEL-ASK-002"
+title = "Unusable answers have a cost"
+manual = false
+design = "design/ask.md"
+ears = { type = "unwanted_behavior", trigger = "an answer is cut off or is not JSON", system = "model connection", action = "report the cost together with the reason" }

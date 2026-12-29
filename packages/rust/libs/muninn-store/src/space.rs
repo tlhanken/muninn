@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use muninn_disk::file::{private, read, read_toml, sync_folder, write_toml};
 use muninn_disk::git;
+use muninn_format::Page;
 use muninn_transcript::{Timestamp, Transcript};
 use serde::{Deserialize, Serialize};
 
@@ -114,6 +115,34 @@ impl Space {
         }
         found.sort();
         Ok(found)
+    }
+
+    /// The folder of the pages about people and things.
+    pub fn pages_folder(&self) -> PathBuf {
+        self.path.join("pages")
+    }
+
+    /// Every page about a person or thing, by file name without `.md`.
+    pub fn pages(&self) -> Result<Vec<(String, Page)>> {
+        let folder = self.pages_folder();
+        let mut pages = Vec::new();
+        if !folder.is_dir() {
+            return Ok(pages);
+        }
+        for file in fs::read_dir(&folder).map_err(Error::io(&folder))? {
+            let path = file.map_err(Error::io(&folder))?.path();
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            let Some(name) = name.strip_suffix(".md").filter(|n| !n.starts_with('.')) else {
+                continue;
+            };
+            let page = Page::parse(&read(&path)?).map_err(|error| {
+                let message = format!("{}: {error}", path.display());
+                Error::Refused("Unreadable", message)
+            })?;
+            pages.push((name.to_owned(), page));
+        }
+        pages.sort_by(|a, b| a.0.cmp(&b.0));
+        Ok(pages)
     }
 
     /// Reads one transcript.

@@ -4,6 +4,7 @@
 //! files do not say, so it can be deleted at any time.
 
 mod access;
+mod fact;
 mod query;
 mod sync;
 
@@ -13,11 +14,12 @@ use std::path::{Path, PathBuf};
 use muninn_store::{Error, Home, Locked, Result};
 use rusqlite::Connection;
 
+pub use fact::{FactHit, Found};
 pub use query::{Hit, Mode};
 
 const FILE: &str = "index.sqlite";
 /// Raise this when a table changes. An index with another number is rebuilt.
-const VERSION: i64 = 1;
+const VERSION: i64 = 2;
 
 const TABLES: &str = "
 CREATE TABLE file (
@@ -29,6 +31,16 @@ CREATE TABLE entry (
   at INTEGER NOT NULL, origin TEXT NOT NULL, level INTEGER NOT NULL, trust INTEGER NOT NULL
 );
 CREATE INDEX entry_path ON entry (path);
+CREATE INDEX entry_place ON entry (episode, number);
+CREATE TABLE fact (
+  id INTEGER PRIMARY KEY, path TEXT NOT NULL, space TEXT NOT NULL, line INTEGER NOT NULL,
+  name TEXT NOT NULL, about TEXT NOT NULL, title TEXT NOT NULL, text TEXT NOT NULL,
+  since TEXT, until TEXT, conf INTEGER NOT NULL, at INTEGER NOT NULL, level INTEGER NOT NULL,
+  trust INTEGER NOT NULL
+);
+CREATE TABLE evidence (fact INTEGER NOT NULL, entry INTEGER NOT NULL);
+CREATE INDEX evidence_fact ON evidence (fact);
+CREATE VIRTUAL TABLE fact_words USING fts5(text, tokenize = 'porter unicode61 remove_diacritics 2');
 CREATE VIRTUAL TABLE words USING fts5(text, tokenize = 'porter unicode61 remove_diacritics 2');
 ";
 

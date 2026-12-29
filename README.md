@@ -4,9 +4,10 @@ Plain-text memory for people and agents. Every fact lives in a Markdown file
 you can read, edit and compare. This branch is version 2, written in Rust.
 Version 1 is on `main`.
 
-Version 2 is at Phase 1. It saves conversations word for word, searches them by
-words and connects to agents. It does not pull facts out of conversations yet.
-It has only been used with made-up data, so keep real conversations out for now.
+Version 2 is at Phase 2. It saves conversations word for word, connects to agents,
+and can use a language model to file facts on pages. Every fact quotes the words
+it comes from. So far it has only been tested with made-up data and a stand-in
+for the model, so keep real conversations out for now.
 
 ## A page
 
@@ -41,6 +42,35 @@ Every conversation is saved in the space of exactly the people who heard it. A
 space is a folder and a Git repository of its own. The search index is one file
 that is rebuilt from the folders whenever it is missing.
 
+## Facts from conversations
+
+`muninn catalog` asks a language model for facts in conversations that have ended.
+The model only proposes. Code checks each quote, works out who said it, and
+decides what is trusted. What is refused is listed in `catalog.md` next to the
+conversation, and every cost is in `registry/spending.md`.
+
+The model is named in `registry/model.toml` in the home. For a cloud model:
+
+    address = "https://openrouter.ai/api/v1"
+    model = "deepseek/deepseek-v4.1-flash-1214"
+    key_file = "/home/robin/.config/muninn/key"
+    clearance = "open"
+    daily_limit_usd = 0.50
+    # For when a reply does not say what it cost. Look the prices up.
+    input_usd = 0.15
+    output_usd = 0.60
+
+    [extra.provider]
+    zdr = true
+
+`clearance` is the strictest level the model may read, and `keep-local` belongs only
+to a model on your own computer. The key file holds just the key and has to be
+`chmod 600`. For another model, change this file.
+
+    muninn catalog
+    muninn catalog --again ep_20261018_b5606cce
+    muninn confirm f_1 --by p_robin
+
 ## Use it
 
     export MUNINN_HOME=~/muninn
@@ -56,8 +86,8 @@ Context Protocol, start this from the agent's settings:
 
 `--people` and `--clearance` decide what the agent can find, and it cannot change
 them. `muninn serve` does the same for many agents at once, for a program called
-Gate that vouches for each of them. Gate is not built yet; see
-[its design](.bloomery/specs/MUNINN/MCP/design/gate.md). For Hermes, see [integrations/hermes](integrations/hermes/README.md).
+Gate that vouches for each of them; see
+[the design](.bloomery/specs/MUNINN/MCP/design/gate.md). For Hermes, see [integrations/hermes](integrations/hermes/README.md).
 
 `muninn check FOLDER` lists problems in pages and changes nothing. Pages without a
 format number are read as version 1: only their links are checked.
@@ -65,8 +95,10 @@ format number are read as version 1: only their links are checked.
 ## Measure it
 
     muninn eval packages/rust/libs/muninn-eval/golden --gate
+    muninn eval packages/rust/libs/muninn-eval/golden-100 --gate --model model.toml
 
-[docs/baseline.md](docs/baseline.md) holds the result that later layers have to beat.
+The second one files facts with a model first and compares them with plain search.
+[docs/baseline.md](docs/baseline.md) holds the results that later layers have to beat.
 
 ## Build it
 

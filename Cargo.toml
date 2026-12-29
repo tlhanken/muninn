@@ -1,10 +1,12 @@
 [workspace]
 members = [
   "packages/rust/bins/muninn",
+  "packages/rust/libs/muninn-catalog",
   "packages/rust/libs/muninn-disk",
   "packages/rust/libs/muninn-eval",
   "packages/rust/libs/muninn-format",
   "packages/rust/libs/muninn-index",
+  "packages/rust/libs/muninn-model",
   "packages/rust/libs/muninn-store",
   "packages/rust/libs/muninn-transcript",
   "packages/rust/libs/muninn-vocab",
@@ -18,12 +20,17 @@ gix = { default-features = false, features = [
   "sha1",
 ], version = "0.91" }
 http-body-util = { default-features = false, version = "0.1" }
-hyper = { default-features = false, features = ["http1", "server"], version = "1" }
+hyper = { default-features = false, features = [
+  "http1",
+  "server",
+], version = "1" }
 hyper-util = { default-features = false, features = ["tokio"], version = "0.1" }
+muninn-catalog = { default-features = false, path = "packages/rust/libs/muninn-catalog" }
 muninn-disk = { default-features = false, path = "packages/rust/libs/muninn-disk" }
 muninn-eval = { default-features = false, path = "packages/rust/libs/muninn-eval" }
 muninn-format = { default-features = false, path = "packages/rust/libs/muninn-format" }
 muninn-index = { default-features = false, path = "packages/rust/libs/muninn-index" }
+muninn-model = { default-features = false, path = "packages/rust/libs/muninn-model" }
 muninn-store = { default-features = false, path = "packages/rust/libs/muninn-store" }
 muninn-transcript = { default-features = false, path = "packages/rust/libs/muninn-transcript" }
 muninn-vocab = { default-features = false, path = "packages/rust/libs/muninn-vocab" }
@@ -49,6 +56,7 @@ toml = { default-features = false, features = [
   "serde",
   "std",
 ], version = "1" }
+ureq = { default-features = false, features = ["rustls"], version = "3" }
 
 [workspace.lints.rust]
 missing_docs = "deny"

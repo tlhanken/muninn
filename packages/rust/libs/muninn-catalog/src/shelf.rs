@@ -1,0 +1,364 @@
+//! The pages of one space, and the rules for changing them.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use muninn_disk::file;
+use muninn_format::{Fact, FactDate, Labels, Page, RelationLine};
+use muninn_store::{Error, Result, Space};
+use muninn_vocab::{Confidence, Flag, PageType, Trust, Via};
+
+use crate::Problem;
+use crate::compare::{Likeness, Pair, Verdict};
+use crate::extract::{Item, Name, What, confidence, plain};
+
+/// The most known facts that one new fact is compared with.
+const MOST_COMPARED: usize = 12;
+
+/// The pages of one space, changed in memory until they are written.
+pub(crate) struct Shelf {
+    space: Space,
+    /// By file name without `.md`.
+    pages: BTreeMap<String, Page>,
+    changed: BTreeSet<String>,
+    kept: BTreeSet<String>,
+    repeated: usize,
+}
+
+impl Shelf {
+    pub(crate) fn open(space: &Space) -> Result<Self> {
+        Ok(Self {
+            space: space.clone(),
+            pages: space.pages()?.into_iter().collect(),
+            changed: BTreeSet::new(),
+            kept: BTreeSet::new(),
+            repeated: 0,
+        })
+    }
+
+    /// Takes out what rests only on this episode, except what a person has
+    /// confirmed. This makes cataloging it again safe.
+    pub(crate) fn forget(&mut self, episode: &str) {
+        let start = format!("{episode}#");
+        let only_here = |labels: &Labels| {
+            labels.conf != Confidence::Confirmed && labels.ev.iter().all(|e| e.starts_with(&start))
+        };
+        for (name, page) in &mut self.pages {
+            let facts = facts(page).into_iter();
+            let facts = facts.filter(|f| only_here(f.labels()));
+            let mut gone: Vec<_> = facts.map(|f| f.id().to_owned()).collect();
+            let relations = relations(page).into_iter();
+            let relations = relations.filter(|r| only_here(r.labels()));
+            gone.extend(relations.map(|r| r.id().to_owned()));
+            for id in &gone {
+                page.remove(id);
+                self.changed.insert(name.clone());
+            }
+            // What such a fact had replaced is true again.
+            for fact in facts_replaced_by(page, &gone) {
+                let mut labels = fact.labels().clone();
+                (labels.until, labels.replaced_by) = (None, None);
+                page.remove(fact.id());
+                if let Ok(fact) = Fact::new(fact.id(), fact.statement(), labels) {
+                    page.add_fact(&fact);
+                }
+            }
+        }
+    }
+
+    /// Files every item. Returns the pairs that a model should compare, which
+    /// is what `verdicts` answers the next time.
+    pub(crate) fn file(
+        &mut self,
+        items: &[Item],
+        verdicts: &[Verdict],
+        refused: &mut Vec<Problem>,
+    ) -> Vec<Pair> {
+        let mut pairs = Vec::new();
+        for item in items {
+            let filed = match &item.what {
+                What::Fact(statement) => self.fact(item, statement, verdicts, &mut pairs),
+                What::Relation(..) => self.relation(item),
+            };
+            if let Err(reason) = filed {
+                let text = match &item.what {
+                    What::Fact(statement) => statement.clone(),
+                    What::Relation(relation, _, to) => {
+                        format!("{} {relation} {}", item.about.text, to.text)
+                    }
+                };
+                refused.push(Problem::new(reason, &text));
+            }
+        }
+        pairs
+    }
+
+    fn fact(
+        &mut self,
+        item: &Item,
+        statement: &str,
+        verdicts: &[Verdict],
+        pairs: &mut Vec<Pair>,
+    ) -> std::result::Result<(), &'static str> {
+        let name = self.page_for(&item.about)?;
+        let page = self.pages.get_mut(&name).ok_or("a page that is gone")?;
+        // An untrusted fact is never set against a trusted one, so it can
+        // neither replace it nor cast doubt on it.
+        let known: Vec<_> = facts(page)
+            .into_iter()
+            .filter(|f| is_current(f.labels()) && f.labels().trust() == item.trust)
+            .collect();
+        self.changed.insert(name);
+        if let Some(old) = known
+            .iter()
+            .find(|f| plain(f.statement()) == plain(statement))
+        {
+            self.repeated += 1;
+            return repeat(page, old, item);
+        }
+        let mut labels = labels(item);
+        let recent = known.iter().rev().take(MOST_COMPARED);
+        for old in recent {
+            let verdict = verdicts
+                .iter()
+                .find(|v| v.new == item.id && v.old == old.id());
+            match verdict.map(|v| v.relation) {
+                None => pairs.push(Pair {
+                    old: (old.id().to_owned(), old.statement().to_owned()),
+                    new: (item.id.clone(), statement.to_owned()),
+                    trust: item.trust,
+                    level: item.level.max(old.labels().level()),
+                }),
+                Some(Likeness::Different) => {}
+                Some(Likeness::Same) => {
+                    self.repeated += 1;
+                    return repeat(page, old, item);
+                }
+                Some(Likeness::Replaces) if may_replace(item, old.labels()) => {
+                    let mut ended = old.labels().clone();
+                    ended.until = Some(item.since.unwrap_or(item.learned));
+                    ended.replaced_by = Some(item.id.clone());
+                    let fact = Fact::new(old.id(), old.statement(), ended);
+                    page.remove(old.id());
+                    page.add_history(&fact.map_err(|_| "a fact that cannot be written")?);
+                }
+                Some(Likeness::Replaces | Likeness::Conflicts) => {
+                    labels.flag = Some(Flag::Contested);
+                }
+            }
+        }
+        let fact = Fact::new(&item.id, statement, labels);
+        page.add_fact(&fact.map_err(|_| "a fact that cannot be written")?);
+        self.kept.insert(item.id.clone());
+        Ok(())
+    }
+
+    fn relation(&mut self, item: &Item) -> std::result::Result<(), &'static str> {
+        let What::Relation(relation, note, to) = &item.what else {
+            return Ok(());
+        };
+        let (from, to) = (self.page_for(&item.about)?, self.page_for(to)?);
+        // The same thing may stand on the other page, seen from there.
+        let written = [
+            (&from, Some(*relation), &to),
+            (&to, relation.inverse(), &from),
+        ];
+        for (page, relation, target) in written {
+            let Some(relation) = relation else { continue };
+            let Some(page_text) = self.pages.get_mut(page) else {
+                continue;
+            };
+            let known = relations(page_text).into_iter().find(|r| {
+                let same = r.relation() == relation.as_str() && r.note() == note.as_deref();
+                same && r.target() == target && r.labels().trust() == item.trust
+            });
+            if let Some(old) = known {
+                let labels = strengthened(old.labels(), item);
+                let line = RelationLine::new(
+                    old.id(),
+                    old.relation(),
+                    old.note().map(str::to_owned),
+                    old.target(),
+                    labels,
+                );
+                page_text.replace_relation(&line.map_err(|_| "a relation that cannot be written")?);
+                self.changed.insert(page.clone());
+                self.repeated += 1;
+                return Ok(());
+            }
+        }
+        let line = RelationLine::new(&item.id, relation.as_str(), note.clone(), &to, labels(item));
+        let line = line.map_err(|_| "a relation that cannot be written")?;
+        let page = self.pages.get_mut(&from).ok_or("a page that is gone")?;
+        page.add_relation(&line);
+        self.changed.extend([from, to]);
+        self.kept.insert(item.id.clone());
+        Ok(())
+    }
+
+    /// The page for a name. A new one is made when none fits.
+    fn page_for(&mut self, name: &Name) -> std::result::Result<String, &'static str> {
+        let wanted = plain(&name.text);
+        let fits = |page: &Page| match &name.id {
+            Some(id) => page.field("id").as_ref() == Some(id),
+            None => {
+                let named = page.field("title").into_iter().chain(page.aliases());
+                let same_name = named.into_iter().any(|n| plain(&n) == wanted);
+                let kind = page.field("type").and_then(|t| PageType::parse(&t));
+                same_name && kind == Some(name.kind)
+            }
+        };
+        let mut found = self.pages.iter().filter(|(_, page)| fits(page));
+        if let Some((file, _)) = found.next() {
+            let two = found.next().is_some();
+            return if two {
+                Err("a name that fits two pages")
+            } else {
+                Ok(file.clone())
+            };
+        }
+        let file = self.free_name(&name.text);
+        let id = name.id.clone().unwrap_or_else(|| format!("n_{file}"));
+        let page = Page::create(&id, name.kind, &name.text);
+        let page = page.map_err(|_| "a page that cannot be written")?;
+        self.pages.insert(file.clone(), page);
+        Ok(file)
+    }
+
+    fn free_name(&self, title: &str) -> String {
+        let letters = title
+            .chars()
+            .map(|c| if c.is_alphanumeric() { c } else { '-' });
+        let slug: String = letters.flat_map(char::to_lowercase).take(50).collect();
+        let parts: Vec<_> = slug.split('-').filter(|part| !part.is_empty()).collect();
+        let slug = parts.join("-");
+        let mut names = (2..).map(|n| format!("{slug}-{n}"));
+        let mut name = slug.clone();
+        while self.pages.contains_key(&name) {
+            name = names.next().unwrap_or_default();
+        }
+        name
+    }
+
+    /// Writes every changed page. Returns the new IDs and how many facts were
+    /// known already.
+    pub(crate) fn write(self) -> Result<(BTreeSet<String>, usize)> {
+        let folder = self.space.pages_folder();
+        std::fs::create_dir_all(&folder).map_err(Error::io(&folder))?;
+        for name in &self.changed {
+            if let Some(page) = self.pages.get(name) {
+                let path = folder.join(format!("{name}.md"));
+                file::write(&path, page.to_string().as_bytes())?;
+            }
+        }
+        Ok((self.kept, self.repeated))
+    }
+
+    /// Changes the labels of a fact or relation, wherever it is.
+    pub(crate) fn relabel(&mut self, id: &str, change: impl Fn(&mut Labels)) -> Result<bool> {
+        for (name, page) in &mut self.pages {
+            let unwritable = |error| Error::Refused("Unwritable", format!("{id}: {error}"));
+            if let Some(fact) = facts(page).into_iter().find(|f| f.id() == id) {
+                let mut labels = fact.labels().clone();
+                change(&mut labels);
+                page.replace_fact(&Fact::new(id, fact.statement(), labels).map_err(unwritable)?);
+            } else if let Some(old) = relations(page).into_iter().find(|r| r.id() == id) {
+                let mut labels = old.labels().clone();
+                change(&mut labels);
+                let note = old.note().map(str::to_owned);
+                let line = RelationLine::new(id, old.relation(), note, old.target(), labels);
+                page.replace_relation(&line.map_err(unwritable)?);
+            } else {
+                continue;
+            }
+            self.changed.insert(name.clone());
+            return Ok(true);
+        }
+        Ok(false)
+    }
+}
+
+fn facts(page: &Page) -> Vec<Fact> {
+    let facts = page.facts().into_iter();
+    facts.filter_map(|f| f.value.ok()).collect()
+}
+
+fn relations(page: &Page) -> Vec<RelationLine> {
+    let relations = page.relations().into_iter();
+    relations.filter_map(|r| r.value.ok()).collect()
+}
+
+fn facts_replaced_by(page: &Page, ids: &[String]) -> Vec<Fact> {
+    let mut facts = facts(page);
+    facts.retain(|f| {
+        f.labels()
+            .replaced_by
+            .as_ref()
+            .is_some_and(|id| ids.contains(id))
+    });
+    facts
+}
+
+fn is_current(labels: &Labels) -> bool {
+    labels.replaced_by.is_none()
+}
+
+/// A weaker source cannot replace a stronger one, and nothing replaces what a
+/// person has confirmed.
+fn may_replace(new: &Item, old: &Labels) -> bool {
+    const fn rank(via: Via) -> u8 {
+        match via {
+            Via::Stated => 4,
+            Via::Reported => 3,
+            Via::Read | Via::Observed => 2,
+            Via::Inferred => 1,
+        }
+    }
+    old.conf != Confidence::Confirmed
+        && rank(new.via) >= rank(old.via)
+        && !is_later(old.learned, new.learned)
+}
+
+/// Adds evidence to a fact that was said again.
+fn repeat(page: &mut Page, old: &Fact, item: &Item) -> std::result::Result<(), &'static str> {
+    let fact = Fact::new(old.id(), old.statement(), strengthened(old.labels(), item));
+    page.replace_fact(&fact.map_err(|_| "a fact that cannot be written")?);
+    Ok(())
+}
+
+/// Compares days. They are written so that they sort as text.
+fn is_later(a: FactDate, b: FactDate) -> bool {
+    a.to_string() > b.to_string()
+}
+
+fn strengthened(old: &Labels, item: &Item) -> Labels {
+    let mut labels = old.clone();
+    if !labels.ev.contains(&item.evidence) {
+        labels.ev.push(item.evidence.clone());
+    }
+    if labels.seen.is_none_or(|seen| is_later(item.learned, seen)) {
+        labels.seen = Some(item.learned);
+    }
+    labels.conf = labels.conf.max(confidence(item.via, item.trust));
+    // The words are still the old ones, but they now also say that the new
+    // conversation touched on them.
+    labels.written_level = Some(labels.level().max(item.level));
+    labels
+}
+
+fn labels(item: &Item) -> Labels {
+    let is_claim = item.trust == Trust::Untrusted && item.via == Via::Read;
+    Labels {
+        since: item.since,
+        until: item.until,
+        learned: item.learned,
+        by: item.by.clone(),
+        via: item.via,
+        conf: confidence(item.via, item.trust),
+        written_level: Some(item.level),
+        written_trust: Some(item.trust),
+        ev: vec![item.evidence.clone()],
+        seen: None,
+        replaced_by: None,
+        flag: is_claim.then_some(Flag::Claim),
+    }
+}

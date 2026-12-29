@@ -1,0 +1,16 @@
+schema_version = 1
+group = "SETTINGS"
+
+[[requirements]]
+id = "MUNINN-MODEL-SETTINGS-001"
+title = "Settings choose the model"
+manual = false
+design = "design/settings.md"
+ears = { type = "ubiquitous", system = "model connection", action = "take the address, model, prices, clearance and extra fields from one settings file" }
+
+[[requirements]]
+id = "MUNINN-MODEL-SETTINGS-002"
+title = "Keys stay private"
+manual = false
+design = "design/settings.md"
+ears = { type = "unwanted_behavior", trigger = "the key file can be read by others or the address is not encrypted", system = "model connection", action = "refuse to send anything" }

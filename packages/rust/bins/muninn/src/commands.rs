@@ -7,7 +7,10 @@ use std::{env, fs, process};
 
 use muninn_eval::Golden;
 use muninn_index::{Index, Mode};
+use muninn_model::Model;
 use muninn_store::{self as store, Error, Home};
+
+use muninn_vocab::Trust;
 
 use crate::args::Args;
 use crate::{Failure, Streams, USAGE, check, hook, mcp, now, serve};
@@ -59,10 +62,21 @@ fn talk(args: &Args, words: &[&str], streams: &mut Streams<'_>) -> Found {
     let status = match words {
         ["search", question] => search(args, question, streams.out)?,
         ["confirm", ids @ ..] if !ids.is_empty() => {
-            let ids: Vec<_> = ids.iter().map(|id| (*id).to_owned()).collect();
-            let count = store::confirm(&args.home()?.lock()?, &ids, args.require("by")?, now())?;
-            say(streams.out, format!("confirmed {count} entries"))?
+            let ids = ids.iter().map(|id| (*id).to_owned());
+            let is_fact = |id: &String| id.starts_with("f_") || id.starts_with("r_");
+            let (facts, entries): (Vec<_>, Vec<_>) = ids.partition(is_fact);
+            let (home, by) = (args.home()?, args.require("by")?);
+            let home = home.lock()?;
+            let mut count = 0;
+            if !entries.is_empty() {
+                count += store::confirm(&home, &entries, by, now())?;
+            }
+            if !facts.is_empty() {
+                count += muninn_catalog::confirm(&home, &facts, by, now())?;
+            }
+            say(streams.out, format!("confirmed {count}"))?
         }
+        ["catalog"] => catalog(args, streams.out)?,
         ["purge"] => purge(args, streams)?,
         ["mcp"] => mcp::serve(args, streams)?,
         ["serve"] => serve::run(args, streams)?,
@@ -142,9 +156,18 @@ fn search(args: &Args, question: &str, out: &mut dyn Write) -> Outcome {
     let home = home.lock()?;
     let visit = args.visit("command line".to_owned())?;
     let index = Index::open(&home)?;
-    let hits = index.find(&home, &visit, question, args.limit()?, Mode::Search, now())?;
-    for hit in &hits {
-        let trust = if hit.trust == muninn_vocab::Trust::Trusted {
+    let found = index.recall(&home, &visit, question, args.limit()?, Mode::Search, now())?;
+    for fact in &found.facts {
+        let trust = match fact.trust {
+            Trust::Trusted => "",
+            Trust::Untrusted => " (untrusted)",
+        };
+        let (path, line, id) = (&fact.path, fact.line, &fact.id);
+        writeln!(out, "{path}:{line}  {id} {}{trust}", fact.confidence)?;
+        writeln!(out, "    {}: {}", fact.about, fact.text)?;
+    }
+    for hit in &found.entries {
+        let trust = if hit.trust == Trust::Trusted {
             ""
         } else {
             " (untrusted)"
@@ -158,7 +181,33 @@ fn search(args: &Args, question: &str, out: &mut dyn Write) -> Outcome {
             writeln!(out, "    {line}")?;
         }
     }
-    say(out, format!("{} found", hits.len()))
+    say(
+        out,
+        format!("{} found", found.facts.len() + found.entries.len()),
+    )
+}
+
+/// Files facts from closed conversations.
+fn catalog(args: &Args, out: &mut dyn Write) -> Outcome {
+    let home = args.home()?;
+    let model = args.model(&home.root().join("registry/model.toml"))?;
+    if let Some(episode) = args.option("again")
+        && !muninn_catalog::again(&home.lock()?, episode)?
+    {
+        return Err(Failure::Usage(format!("there is no episode {episode}")));
+    }
+    let limit = args
+        .option("limit")
+        .map_or(Ok(usize::MAX), |_| args.limit())?;
+    let done = muninn_catalog::catalog(&home, &model, limit, now())?;
+    for (episode, reason) in &done.failed {
+        writeln!(out, "not cataloged: {episode}: {reason}")?;
+    }
+    let (kept, repeated, refused) = (done.kept, done.repeated, done.refused);
+    let cost = muninn_catalog::dollars(done.cost);
+    let filed = format!("{kept} new facts, {repeated} known already, {refused} refused");
+    say(out, format!("{} episodes, {filed}, {cost}", done.episodes))?;
+    Ok(u8::from(!done.failed.is_empty()))
 }
 
 fn purge(args: &Args, streams: &mut Streams<'_>) -> Outcome {
@@ -236,7 +285,7 @@ fn ready(args: &Args, out: &mut dyn Write) -> Outcome {
     )?;
     writeln!(
         out,
-        "?    agents reach private spaces only through Gate: Gate is not built yet"
+        "?    agents reach private spaces only through Gate: Muninn cannot tell"
     )?;
     Ok(u8::from(!(sound && backed_up)))
 }
@@ -244,7 +293,10 @@ fn ready(args: &Args, out: &mut dyn Write) -> Outcome {
 fn eval(args: &Args, folder: &Path, out: &mut dyn Write) -> Outcome {
     let golden = Golden::load(folder)?;
     let scratch = env::temp_dir().join(format!("muninn-eval-{}-{}", process::id(), now().unix()));
-    let report = muninn_eval::run(&golden, &scratch, args.limit()?, args.has("gate"));
+    let model = args.option("model").map(Path::new);
+    let model = model.map(|path| args.model(path)).transpose()?;
+    let model = model.as_ref().map(|model| model as &dyn Model);
+    let report = muninn_eval::run(&golden, &scratch, args.limit()?, args.has("gate"), model);
     // The folder is new and holds only what the evaluation made.
     let removed = fs::remove_dir_all(&scratch);
     let report = report?;

@@ -1,0 +1,16 @@
+schema_version = 1
+group = "COST"
+
+[[requirements]]
+id = "MUNINN-CATALOG-COST-001"
+title = "Spending has a daily limit"
+manual = false
+design = "design/cost.md"
+ears = { type = "unwanted_behavior", trigger = "the daily limit has been reached", system = "cataloger", action = "send no more requests that day" }
+
+[[requirements]]
+id = "MUNINN-CATALOG-COST-002"
+title = "A bad answer harms one episode"
+manual = false
+design = "design/cost.md"
+ears = { type = "unwanted_behavior", trigger = "a model returns an answer that cannot be used", system = "cataloger", action = "write nothing for that episode, go on with the others and leave it for the next run" }

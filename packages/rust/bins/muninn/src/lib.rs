@@ -30,7 +30,9 @@ Set up
 
 Use
   search QUESTION --people ID,ID [--clearance LEVEL] [--limit N]
-  confirm ENTRY... --by ID             Mark entries as trusted
+  confirm ID... --by ID                Mark entries or facts as trusted
+  catalog [--limit N] [--model FILE] [--again EPISODE]
+                                       File facts from closed conversations with a model
   purge --by ID                        Remove a leaked secret, read from standard input
   mcp --people ID,ID --as ID [--clearance LEVEL] [--session NAME]
                                        Serve one agent over standard input and output
@@ -47,7 +49,8 @@ Look after it
 Check and measure
   check FOLDER                         List what is wrong with pages. Changes nothing.
   schema                               Print the JSON Schema that extraction must follow
-  eval FOLDER [--limit N] [--gate]     Ask the questions in a golden set
+  eval FOLDER [--limit N] [--gate] [--model FILE]
+                                       Ask the questions in a golden set
 ";
 
 /// Where a command reads and writes.

@@ -14,3 +14,4 @@ description: |
 - [Index](design/index.md)
 - [Leak](design/leak.md)
 - [Log](design/log.md)
+- [Fact](design/fact.md)

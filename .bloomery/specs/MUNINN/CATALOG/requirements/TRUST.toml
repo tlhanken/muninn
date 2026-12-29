@@ -1,0 +1,23 @@
+schema_version = 1
+group = "TRUST"
+
+[[requirements]]
+id = "MUNINN-CATALOG-TRUST-001"
+title = "A model reads only what it may"
+manual = false
+design = "design/trust.md"
+ears = { type = "ubiquitous", system = "cataloger", action = "send a model only entries within its clearance" }
+
+[[requirements]]
+id = "MUNINN-CATALOG-TRUST-002"
+title = "Trust is never mixed"
+manual = false
+design = "design/trust.md"
+ears = { type = "ubiquitous", system = "cataloger", action = "keep trusted and untrusted words out of the same request" }
+
+[[requirements]]
+id = "MUNINN-CATALOG-TRUST-003"
+title = "Facts are as private as their request"
+manual = false
+design = "design/trust.md"
+ears = { type = "ubiquitous", system = "cataloger", action = "give each fact the strictest level among the entries the model was shown with it" }

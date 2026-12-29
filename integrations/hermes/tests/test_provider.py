@@ -65,6 +65,29 @@ class ProviderTest(unittest.TestCase):
         found = self.provider("two").handle_tool_call("muninn_search", {"query": "kite"})
         self.assertEqual(len(json.loads(found)["entries"]), 2)
 
+    def test_known_facts_are_offered_with_their_source(self):
+        first = self.provider("one")
+        first.sync_turn("I like the red kite", "ok")
+        first.on_session_end([])
+        first.flush()
+        episode = next(self.home.glob("spaces/*/episodes/**/transcript.md"))
+        entry = next(li for li in episode.read_text().splitlines() if li.startswith("id: "))[4:] + "#m_1"
+        page = episode
+        while page.parent.name != "spaces":
+            page = page.parent
+        page = page / "pages" / "robin.md"
+        page.parent.mkdir()
+        labels = f"learned:2026-01-02 by:p_robin via:stated conf:high level:private trust:yes ev:{entry}"
+        page.write_text(
+            "---\nid: p_robin\nformat: 1\ntype: person\ntitle: Robin\n---\n\n## Facts\n\n"
+            f"- [f_1] favourite toy is a kite {{{labels}}}\n"
+        )
+        offered = self.provider("two").prefetch("hello there")
+        self.assertIn("- Robin: favourite toy is a kite (high, f_1)", offered)
+        found = json.loads(self.provider("two").handle_tool_call("muninn_search", {"query": "toy"}))
+        self.assertEqual(found["facts"][0]["from"], [entry])
+        self.assertEqual(found["entries"][0]["text"], "I like the red kite")
+
     def test_an_outage_does_not_stop_hermes_or_lose_a_turn(self):
         self.settings(command="/nowhere/muninn")
         provider = self.provider("one")

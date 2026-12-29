@@ -68,6 +68,20 @@ impl Index {
         mode: Mode,
         now: Timestamp,
     ) -> Result<Vec<Hit>> {
+        let hits = self.search(home, visit, question, limit, mode)?;
+        let shown: Vec<_> = hits.iter().map(recalled).collect();
+        log_recall(home, visit, &shown, mode == Mode::Automatic, now)?;
+        Ok(hits)
+    }
+
+    pub(crate) fn search(
+        &self,
+        home: &Locked<'_>,
+        visit: &Visit,
+        question: &str,
+        limit: usize,
+        mode: Mode,
+    ) -> Result<Vec<Hit>> {
         let Some(terms) = terms(question) else {
             return Ok(Vec::new());
         };
@@ -90,13 +104,15 @@ impl Index {
              ORDER BY bm25(words), entry.at DESC, entry.id LIMIT ?",
             access.condition
         );
-        let hits = self.read(home, &query, values)?;
-        let shown: Vec<_> = hits.iter().map(recalled).collect();
-        log_recall(home, visit, &shown, automatic, now)?;
-        Ok(hits)
+        self.read(home, &query, values)
     }
 
-    fn read(&self, home: &Locked<'_>, query: &str, values: Vec<Value>) -> Result<Vec<Hit>> {
+    pub(crate) fn read(
+        &self,
+        home: &Locked<'_>,
+        query: &str,
+        values: Vec<Value>,
+    ) -> Result<Vec<Hit>> {
         let mut query = self.connection.prepare(query).map_err(sql)?;
         let rows = query
             .query_map(params_from_iter(values), |row| {
@@ -136,7 +152,7 @@ impl Index {
     }
 }
 
-fn recalled(hit: &Hit) -> Recalled {
+pub(crate) fn recalled(hit: &Hit) -> Recalled {
     Recalled {
         space: hit.space.clone(),
         episode: hit.episode.clone(),
@@ -148,7 +164,7 @@ fn recalled(hit: &Hit) -> Recalled {
 
 /// The question as an FTS5 query for any of its words. Every word is quoted,
 /// so a question can never be read as query syntax.
-fn terms(question: &str) -> Option<String> {
+pub(crate) fn terms(question: &str) -> Option<String> {
     let words = question.split(|c: char| !c.is_alphanumeric());
     let words = words.map(str::to_lowercase).filter(|w| !w.is_empty());
     let mut terms: Vec<_> = words

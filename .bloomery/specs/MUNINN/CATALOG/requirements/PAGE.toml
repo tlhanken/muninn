@@ -1,0 +1,23 @@
+schema_version = 1
+group = "PAGE"
+
+[[requirements]]
+id = "MUNINN-CATALOG-PAGE-001"
+title = "Names lead to one page"
+manual = false
+design = "design/page.md"
+ears = { type = "event", trigger = "a fact names someone or something that has a page", system = "cataloger", action = "file the fact on that page" }
+
+[[requirements]]
+id = "MUNINN-CATALOG-PAGE-002"
+title = "Relations are written once"
+manual = false
+design = "design/page.md"
+ears = { type = "unwanted_behavior", trigger = "a relation is already written on either page, seen from either side", system = "cataloger", action = "add evidence to it and write no second one" }
+
+[[requirements]]
+id = "MUNINN-CATALOG-PAGE-003"
+title = "Unclear names are refused"
+manual = false
+design = "design/page.md"
+ears = { type = "unwanted_behavior", trigger = "a name fits two pages", system = "cataloger", action = "refuse the fact and name the reason" }

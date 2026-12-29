@@ -1,0 +1,30 @@
+schema_version = 1
+group = "FACT"
+
+[[requirements]]
+id = "MUNINN-RECALL-FACT-001"
+title = "Facts lead to their words"
+manual = false
+design = "design/fact.md"
+ears = { type = "event", trigger = "a fact matches a question", system = "recall", action = "return the fact and rank the entries it rests on with the other results" }
+
+[[requirements]]
+id = "MUNINN-RECALL-FACT-002"
+title = "Facts follow the access rules"
+manual = false
+design = "design/fact.md"
+ears = { type = "ubiquitous", system = "recall", action = "show a fact only to those who may read every entry it rests on" }
+
+[[requirements]]
+id = "MUNINN-RECALL-FACT-003"
+title = "People present are introduced"
+manual = false
+design = "design/fact.md"
+ears = { type = "event", trigger = "memories are offered automatically", system = "recall", action = "include the surest trusted facts about each person present" }
+
+[[requirements]]
+id = "MUNINN-RECALL-FACT-004"
+title = "Old facts stay in History"
+manual = false
+design = "design/fact.md"
+ears = { type = "ubiquitous", system = "recall", action = "leave out facts that were replaced or suppressed" }

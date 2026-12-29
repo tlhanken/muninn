@@ -1,4 +1,5 @@
 [dependencies]
+muninn-format = { workspace = true }
 muninn-store = { workspace = true }
 muninn-transcript = { workspace = true }
 muninn-vocab = { workspace = true }

@@ -1,0 +1,37 @@
+schema_version = 1
+group = "CHANGE"
+
+[[requirements]]
+id = "MUNINN-CATALOG-CHANGE-001"
+title = "New facts end old ones"
+manual = false
+design = "design/change.md"
+ears = { type = "event", trigger = "a new fact replaces an older one", system = "cataloger", action = "keep the older fact in History with its end date and the fact that replaced it" }
+
+[[requirements]]
+id = "MUNINN-CATALOG-CHANGE-002"
+title = "Conflicts stay visible"
+manual = false
+design = "design/change.md"
+ears = { type = "unwanted_behavior", trigger = "two facts cannot both be true and neither clearly replaces the other", system = "cataloger", action = "keep both and mark the newer one as contested" }
+
+[[requirements]]
+id = "MUNINN-CATALOG-CHANGE-003"
+title = "Repeats add evidence"
+manual = false
+design = "design/change.md"
+ears = { type = "event", trigger = "a known fact is said again", system = "cataloger", action = "add the new entry to its evidence and store no second fact" }
+
+[[requirements]]
+id = "MUNINN-CATALOG-CHANGE-004"
+title = "Confirmed facts stay"
+manual = false
+design = "design/change.md"
+ears = { type = "unwanted_behavior", trigger = "a new fact would replace one that a person confirmed", system = "cataloger", action = "keep the confirmed fact and mark the new one as contested" }
+
+[[requirements]]
+id = "MUNINN-CATALOG-CHANGE-005"
+title = "Filing can be undone"
+manual = false
+design = "design/change.md"
+ears = { type = "event", trigger = "an episode is cataloged again", system = "cataloger", action = "first take out what rests only on that episode and restore what it had replaced" }

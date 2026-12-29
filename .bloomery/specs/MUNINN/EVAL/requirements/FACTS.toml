@@ -1,0 +1,9 @@
+schema_version = 1
+group = "FACTS"
+
+[[requirements]]
+id = "MUNINN-EVAL-FACTS-001"
+title = "Facts are measured against search"
+manual = false
+design = "design/facts.md"
+ears = { type = "event", trigger = "an evaluation is given a model", system = "evaluation runner", action = "file facts first and report their score, cost and refusals next to plain search" }

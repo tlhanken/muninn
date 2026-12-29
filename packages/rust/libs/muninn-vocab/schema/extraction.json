@@ -7,11 +7,6 @@
         "additionalProperties": false,
         "properties": {
           "name": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "quote": {
-            "minLength": 1,
             "type": "string"
           },
           "type": {
@@ -30,12 +25,12 @@
               "intention",
               "schema",
               "period"
-            ]
+            ],
+            "type": "string"
           }
         },
         "required": [
           "name",
-          "quote",
           "type"
         ],
         "type": "object"
@@ -47,11 +42,12 @@
         "additionalProperties": false,
         "properties": {
           "about": {
-            "minLength": 1,
             "type": "string"
           },
+          "entry": {
+            "type": "integer"
+          },
           "quote": {
-            "minLength": 1,
             "type": "string"
           },
           "since": {
@@ -61,7 +57,6 @@
             ]
           },
           "statement": {
-            "minLength": 1,
             "type": "string"
           },
           "until": {
@@ -69,24 +64,15 @@
               "string",
               "null"
             ]
-          },
-          "via": {
-            "enum": [
-              "stated",
-              "reported",
-              "read",
-              "observed",
-              "inferred"
-            ]
           }
         },
         "required": [
           "about",
+          "entry",
           "quote",
           "since",
           "statement",
-          "until",
-          "via"
+          "until"
         ],
         "type": "object"
       },
@@ -96,8 +82,10 @@
       "items": {
         "additionalProperties": false,
         "properties": {
+          "entry": {
+            "type": "integer"
+          },
           "from": {
-            "minLength": 1,
             "type": "string"
           },
           "note": {
@@ -107,7 +95,6 @@
             ]
           },
           "quote": {
-            "minLength": 1,
             "type": "string"
           },
           "relation": {
@@ -152,14 +139,15 @@
               "derived_from",
               "attributed_to",
               "related_to"
-            ]
+            ],
+            "type": "string"
           },
           "to": {
-            "minLength": 1,
             "type": "string"
           }
         },
         "required": [
+          "entry",
           "from",
           "note",
           "quote",
