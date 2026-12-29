@@ -1,11 +1,14 @@
 [dependencies]
 muninn-format = { workspace = true }
+muninn-meaning = { workspace = true }
 muninn-store = { workspace = true }
 muninn-transcript = { workspace = true }
 muninn-vocab = { workspace = true }
 rusqlite = { workspace = true }
+sha2 = { workspace = true }
 
 [dev-dependencies]
+muninn-disk = { workspace = true }
 tempfile = { workspace = true }
 
 [lints]

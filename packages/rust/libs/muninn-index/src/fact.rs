@@ -1,23 +1,22 @@
 //! Finds facts, and what was said that they rest on.
 
-use std::collections::BTreeMap;
-
 use muninn_format::{Folder, Labels, Page, Resolution};
-use muninn_store::{Home, Locked, Recalled, Result, Visit, log_recall};
-use muninn_transcript::Timestamp;
+use muninn_store::{Home, Locked, Result, Visit};
 use muninn_vocab::{Confidence, Flag, Level, Trust};
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter};
 
 use crate::access::access;
-use crate::query::{recalled, terms};
-use crate::{Hit, Index, Mode, sql};
+use crate::meaning::digest;
+use crate::query::terms;
+use crate::{Index, Mode, sql};
 
+/// The fact is trusted and does not come from this conversation.
+pub(crate) const ELSEWHERE: &str = "AND entry.trust = ? AND NOT EXISTS (
+  SELECT 1 FROM evidence JOIN entry AS said ON said.id = evidence.entry
+  WHERE evidence.fact = entry.id AND said.session = ?)";
 /// How many letters may be offered about the people present.
 const PROFILE: usize = 1600;
-/// How strongly the first results count when two lists are joined. This is the
-/// usual value for the method, reciprocal rank fusion.
-const EVEN: usize = 60;
 
 /// A fact or relation that was found.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -48,58 +47,16 @@ pub struct FactHit {
     pub evidence: Vec<String>,
 }
 
-/// Everything found for one question.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct Found {
-    /// What is known about the people present. Only offered automatically.
-    pub profile: Vec<FactHit>,
-    /// Facts that match the question.
-    pub facts: Vec<FactHit>,
-    /// What was said, best first.
-    pub entries: Vec<Hit>,
+impl FactHit {
+    /// What tells it apart from every other fact.
+    pub(crate) fn key(&self) -> String {
+        format!("{}:{}", self.path, self.id)
+    }
 }
 
-impl Index {
-    /// Finds facts and entries together, and records what was shown. An entry
-    /// that a matching fact rests on is found even when it uses other words.
-    pub fn recall(
-        &self,
-        home: &Locked<'_>,
-        visit: &Visit,
-        question: &str,
-        limit: usize,
-        mode: Mode,
-        now: Timestamp,
-    ) -> Result<Found> {
-        let mut found = Found::default();
-        if mode == Mode::Automatic {
-            found.profile = self.profile(home, visit)?;
-        }
-        let words = self.search(home, visit, question, limit * 4, mode)?;
-        let mut facts = self.facts(home, visit, question, limit * 4, mode)?;
-        found.entries = self.join(home, visit, &words, &facts, limit, mode)?;
-        facts.truncate(limit);
-        facts.retain(|fact| found.profile.iter().all(|known| known.id != fact.id));
-        found.facts = facts;
-
-        let mut shown: Vec<_> = found.entries.iter().map(recalled).collect();
-        for fact in found.profile.iter().chain(&found.facts) {
-            shown.extend(fact.evidence.iter().filter_map(|place| {
-                let (episode, number) = place.split_once("#m_")?;
-                Some(Recalled {
-                    space: fact.space.clone(),
-                    episode: episode.to_owned(),
-                    number: number.parse().ok()?,
-                    level: fact.level,
-                    trust: fact.trust,
-                })
-            }));
-        }
-        log_recall(home, visit, &shown, mode == Mode::Automatic, now)?;
-        Ok(found)
-    }
-
-    fn facts(
+impl Index<'_> {
+    /// Facts that share words with the question.
+    pub(crate) fn facts(
         &self,
         home: &Locked<'_>,
         visit: &Visit,
@@ -122,7 +79,7 @@ impl Index {
     }
 
     /// The surest and newest facts about each person present.
-    fn profile(&self, home: &Locked<'_>, visit: &Visit) -> Result<Vec<FactHit>> {
+    pub(crate) fn profile(&self, home: &Locked<'_>, visit: &Visit) -> Result<Vec<FactHit>> {
         let ids: Vec<_> = visit
             .people
             .iter()
@@ -146,6 +103,20 @@ impl Index {
         Ok(profile)
     }
 
+    /// One fact, if this conversation may see it.
+    pub(crate) fn fact(
+        &self,
+        home: &Locked<'_>,
+        visit: &Visit,
+        id: i64,
+        mode: Mode,
+    ) -> Result<Option<FactHit>> {
+        let one = ("entry.id = ?", vec![Value::Integer(id)]);
+        Ok(self
+            .select(home, visit, mode, "", one, "entry.at", 1)?
+            .pop())
+    }
+
     /// Selects facts that this conversation may see. The table is called
     /// `entry` here, so that the one access rule fits facts too.
     #[expect(clippy::too_many_arguments, reason = "the parts of one query")]
@@ -164,9 +135,7 @@ impl Index {
         let extra = if mode == Mode::Automatic {
             values.push(Value::Integer(Trust::Trusted as i64));
             values.push(Value::Text(visit.slug()));
-            "AND entry.trust = ? AND NOT EXISTS (
-               SELECT 1 FROM evidence JOIN entry AS said ON said.id = evidence.entry
-               WHERE evidence.fact = entry.id AND said.session = ?)"
+            ELSEWHERE
         } else {
             ""
         };
@@ -196,82 +165,6 @@ impl Index {
             facts.push(fact);
         }
         Ok(facts)
-    }
-
-    /// Joins entries found by their own words with those found through facts.
-    fn join(
-        &self,
-        home: &Locked<'_>,
-        visit: &Visit,
-        words: &[Hit],
-        facts: &[FactHit],
-        limit: usize,
-        mode: Mode,
-    ) -> Result<Vec<Hit>> {
-        let place = |hit: &Hit| format!("{}#m_{}", hit.episode, hit.number);
-        // A place counts once for each list, at its best rank.
-        let by_fact = facts.iter().enumerate();
-        let by_fact =
-            by_fact.flat_map(|(rank, f)| f.evidence.iter().map(move |e| (e.clone(), rank)));
-        let mut best = BTreeMap::new();
-        for (place, rank) in by_fact {
-            best.entry(place).or_insert(rank);
-        }
-        // Whole numbers keep the order the same on every computer.
-        let worth = |rank: usize| 1_000_000 / (EVEN + rank);
-        let mut scores: BTreeMap<String, usize> = BTreeMap::new();
-        for (rank, hit) in words.iter().enumerate() {
-            *scores.entry(place(hit)).or_default() += worth(rank);
-        }
-        for (place, rank) in best {
-            *scores.entry(place).or_default() += worth(rank);
-        }
-        let mut order: Vec<_> = scores.into_iter().collect();
-        order.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-
-        let mut hits = Vec::new();
-        for (wanted, _) in order {
-            if hits.len() == limit {
-                break;
-            }
-            let known = words.iter().find(|hit| place(hit) == wanted);
-            match known {
-                Some(hit) => hits.push(hit.clone()),
-                None => hits.extend(self.entry(home, visit, &wanted, mode)?),
-            }
-        }
-        Ok(hits)
-    }
-
-    /// One entry, if this conversation may see it.
-    fn entry(
-        &self,
-        home: &Locked<'_>,
-        visit: &Visit,
-        place: &str,
-        mode: Mode,
-    ) -> Result<Option<Hit>> {
-        let Some((episode, number)) = place.split_once("#m_") else {
-            return Ok(None);
-        };
-        let access = access(home, visit)?;
-        let mut values = vec![
-            Value::Text(episode.to_owned()),
-            Value::Integer(number.parse().unwrap_or(-1)),
-        ];
-        values.extend(access.values);
-        let trust = if mode == Mode::Automatic {
-            Trust::Trusted
-        } else {
-            Trust::Untrusted
-        };
-        values.push(Value::Integer(trust as i64));
-        let query = format!(
-            "SELECT entry.space, entry.path, entry.line, entry.episode, entry.number FROM entry
-             WHERE entry.episode = ? AND entry.number = ? AND {} AND entry.trust >= ?",
-            access.condition
-        );
-        Ok(self.read(home, &query, values)?.pop())
     }
 }
 
@@ -400,8 +293,8 @@ impl Place<'_> {
         let title = self.page.field("title").unwrap_or_default();
         let about = self.page.field("id").unwrap_or_default();
         let insert = "INSERT INTO fact
-            (path, space, line, name, about, title, text, since, until, conf, at, level, trust)
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)";
+            (path, space, line, name, about, title, text, since, until, conf, at, level, trust, digest)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)";
         let values = params![
             self.path,
             self.space,
@@ -416,6 +309,7 @@ impl Place<'_> {
             at,
             level as i64,
             labels.trust() as i64,
+            digest(&format!("{title}: {text}")),
         ];
         connection.execute(insert, values).map_err(sql)?;
         let fact = connection.last_insert_rowid();

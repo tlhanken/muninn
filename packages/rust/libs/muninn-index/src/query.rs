@@ -56,7 +56,7 @@ const COMMON: &[&str] = &[
     "would", "you", "your",
 ];
 
-impl Index {
+impl Index<'_> {
     /// Finds entries that share words with the question, best first, and
     /// records what was shown. Nothing hints at entries that were left out.
     pub fn find(

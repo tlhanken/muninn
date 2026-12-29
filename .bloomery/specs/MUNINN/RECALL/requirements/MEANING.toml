@@ -1,0 +1,44 @@
+schema_version = 1
+group = "MEANING"
+
+[[requirements]]
+id = "MUNINN-RECALL-MEANING-001"
+title = "Other words are found"
+manual = false
+design = "design/meaning.md"
+ears = { type = "event", trigger = "a question means the same as an entry or fact in other words", system = "recall", action = "return it together with what shares the words" }
+
+[[requirements]]
+id = "MUNINN-RECALL-MEANING-002"
+title = "Meaning follows the access rules"
+manual = false
+design = "design/meaning.md"
+ears = { type = "ubiquitous", system = "recall", action = "apply the same access, privacy and trust rules to what is found by meaning" }
+
+[[requirements]]
+id = "MUNINN-RECALL-MEANING-003"
+title = "Numbers are disposable"
+manual = false
+design = "design/meaning.md"
+ears = { type = "ubiquitous", system = "index", action = "make the numbers for each text once and make them again when the index or the model is replaced" }
+
+[[requirements]]
+id = "MUNINN-RECALL-MEANING-004"
+title = "Imports do not block"
+manual = false
+design = "design/meaning.md"
+ears = { type = "event", trigger = "many entries arrive at once", system = "index", action = "read a limited number of them each time it is opened, and find the others by their words" }
+
+[[requirements]]
+id = "MUNINN-RECALL-MEANING-005"
+title = "A broken model is named"
+manual = false
+design = "design/meaning.md"
+ears = { type = "unwanted_behavior", trigger = "the model that the settings name cannot be loaded", system = "search", action = "stop with an error that names the file" }
+
+[[requirements]]
+id = "MUNINN-RECALL-MEANING-006"
+title = "Text is split as in training"
+manual = false
+design = "design/meaning.md"
+ears = { type = "ubiquitous", system = "meaning model", action = "split text into the pieces that the model's own tokenizer makes" }

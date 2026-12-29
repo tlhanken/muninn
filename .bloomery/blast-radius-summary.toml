@@ -7,7 +7,7 @@ rdeps = 0
 rdeps = 2
 
 [crates."muninn-disk"]
-rdeps = 6
+rdeps = 7
 
 [crates."muninn-eval"]
 rdeps = 1
@@ -17,6 +17,9 @@ rdeps = 6
 
 [crates."muninn-index"]
 rdeps = 2
+
+[crates."muninn-meaning"]
+rdeps = 3
 
 [crates."muninn-model"]
 rdeps = 3

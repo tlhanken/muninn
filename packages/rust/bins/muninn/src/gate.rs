@@ -11,11 +11,12 @@ use base64::Engine;
 use base64::alphabet::URL_SAFE;
 use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
 use hyper::HeaderMap;
-use muninn_store::{Home, Visit};
+use muninn_store::Visit;
 use muninn_vocab::Level;
 use serde::Deserialize;
 
 use crate::mcp::Server;
+use crate::memory::Memory;
 
 /// The header that Gate adds.
 const HEADER: &str = "gate-caller";
@@ -35,13 +36,13 @@ struct Caller {
 }
 
 /// What the caller of one request may do, or why it is refused.
-pub(crate) fn admit(headers: &HeaderMap, home: Home) -> Result<Server, String> {
+pub(crate) fn admit(headers: &HeaderMap, memory: Memory) -> Result<Server, String> {
     let caller = read(headers)?;
     let agent = format!("a_{}", caller.agent);
     // The prefix is ours, so Gate can never name an agent as a person.
     let mut people: BTreeSet<_> = caller.people.iter().map(|p| format!("p_{p}")).collect();
     people.insert(agent.clone());
-    let known = home.people().map_err(|error| error.to_string())?;
+    let known = memory.home.people().map_err(|error| error.to_string())?;
     if let Some(id) = people
         .iter()
         .find(|id| !known.iter().any(|person| person.id == **id))
@@ -57,7 +58,11 @@ pub(crate) fn admit(headers: &HeaderMap, home: Home) -> Result<Server, String> {
         people,
         clearance,
     };
-    Ok(Server { home, visit, agent })
+    Ok(Server {
+        memory,
+        visit,
+        agent,
+    })
 }
 
 fn read(headers: &HeaderMap) -> Result<Caller, String> {

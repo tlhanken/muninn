@@ -250,3 +250,17 @@ fn facts_are_filed_and_found_from_the_command_line() {
     assert_eq!(status, 0, "{out}");
     assert_eq!(household.ok(&["verify"], ""), "0 problems\n");
 }
+
+#[cfg_attr(any(), bloomery("MUNINN-RECALL-MEANING-005"))]
+#[test]
+fn search_does_not_quietly_go_on_without_its_model() {
+    let household = Household::new();
+    talk(&household);
+    assert_eq!(household.ok(&["learn"], ""), "everything has been read\n");
+    let settings = household.path("home/registry/meaning.toml");
+    fs::write(&settings, "folder = \"/nowhere\"\n").expect("the settings");
+    let search = ["search", "boiler", "--people", "p_robin"];
+    let (status, _, err) = household.run(&search, "");
+    assert_eq!(status, 2);
+    assert!(err.contains("/nowhere/model.onnx"), "{err}");
+}

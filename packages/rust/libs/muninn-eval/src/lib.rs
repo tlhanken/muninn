@@ -10,4 +10,4 @@ mod run;
 
 pub use golden::{Conversation, Golden, Message, Question};
 pub use report::Report;
-pub use run::{Method, Outcome, run};
+pub use run::{Helpers, Method, Outcome, run};

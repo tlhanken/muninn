@@ -71,6 +71,16 @@ to a model on your own computer. The key file holds just the key and has to be
     muninn catalog --again ep_20261018_b5606cce
     muninn confirm f_1 --by p_robin
 
+## Search by meaning
+
+Word search misses a question that uses other words. A small open model can find those too. It
+runs on your own computer and sends nothing anywhere. This fetches it (90 MB) and prints the
+line for `registry/meaning.toml` that turns it on:
+
+    scripts/get-meaning-model.sh
+
+After a large import, `muninn learn` reads everything at once instead of a little each time.
+
 ## Use it
 
     export MUNINN_HOME=~/muninn
@@ -95,11 +105,11 @@ format number are read as version 1: only their links are checked.
 ## Measure it
 
     muninn eval packages/rust/libs/muninn-eval/golden --gate
-    muninn eval packages/rust/libs/muninn-eval/golden-100 --gate --model model.toml
+    muninn eval packages/rust/libs/muninn-eval/golden-100 --gate --meaning FOLDER --model model.toml
 
 `scripts/compare-models.sh` does the second one with three cheap cloud models.
 
-The second one files facts with a model first and compares them with plain search.
+The second one files facts with a model first and compares them with the best search that needs none.
 [docs/baseline.md](docs/baseline.md) holds the results that later layers have to beat.
 
 ## Build it

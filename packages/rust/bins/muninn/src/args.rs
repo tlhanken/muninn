@@ -8,6 +8,7 @@ use muninn_store::{Home, Visit};
 use muninn_vocab::Level;
 
 use crate::Failure;
+use crate::memory::Memory;
 
 /// Options that take a value.
 const VALUES: &[&str] = &[
@@ -22,6 +23,7 @@ const VALUES: &[&str] = &[
     "socket",
     "gate-user",
     "model",
+    "meaning",
     "again",
 ];
 /// Options that stand alone.
@@ -91,6 +93,10 @@ impl Args {
 
     pub(crate) fn home(&self) -> Result<Home, Failure> {
         Ok(Home::open(&self.home_folder()?)?)
+    }
+
+    pub(crate) fn memory(&self) -> Result<Memory, Failure> {
+        Ok(Memory::open(self.home()?)?)
     }
 
     pub(crate) fn people(&self) -> Result<BTreeSet<String>, Failure> {

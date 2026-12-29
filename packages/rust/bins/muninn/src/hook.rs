@@ -6,7 +6,7 @@
 
 use std::collections::BTreeSet;
 
-use muninn_index::{FactHit, Found, Hit, Index, Mode};
+use muninn_index::{FactHit, Found, Hit, Mode};
 use muninn_store::{Error, Home, NewEntry, Visit, end, save};
 use muninn_transcript::Timestamp;
 use muninn_vocab::{Level, Origin, Trust};
@@ -14,6 +14,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::args::Args;
+use crate::memory::Memory;
 use crate::{Failure, Streams, now};
 
 #[derive(Deserialize)]
@@ -74,7 +75,6 @@ pub(crate) fn run(args: &Args, streams: &mut Streams<'_>) -> Result<u8, Failure>
 fn answer(home: &Home, text: &str) -> Result<Value, Error> {
     let request = serde_json::from_str(text)
         .map_err(|error| Error::Refused("InvalidRequest", error.to_string()))?;
-    let home = home.lock()?;
     match request {
         Request::Save {
             session,
@@ -83,7 +83,7 @@ fn answer(home: &Home, text: &str) -> Result<Value, Error> {
         } => {
             let visit = visit(session, people, None)?;
             let messages: Result<Vec<_>, _> = messages.into_iter().map(entry).collect();
-            let saved = save(&home, &visit, messages?, now())?;
+            let saved = save(&home.lock()?, &visit, messages?, now())?;
             Ok(json!({
                 "ok": true,
                 "stored": saved.stored,
@@ -105,7 +105,10 @@ fn answer(home: &Home, text: &str) -> Result<Value, Error> {
                 Mode::Automatic
             };
             let visit = visit(session, people, clearance)?;
-            let index = Index::open(&home)?;
+            // Loading a model takes a moment, so the home is locked after it.
+            let memory = Memory::open(home.clone())?;
+            let home = home.lock()?;
+            let index = memory.index(&home)?;
             let limit = limit.unwrap_or(5);
             let found = index.recall(&home, &visit, &question, limit, mode, now())?;
             let mut answer = found_json(&found);
@@ -114,7 +117,7 @@ fn answer(home: &Home, text: &str) -> Result<Value, Error> {
             Ok(answer)
         }
         Request::End { session, people } => {
-            let closed = end(&home, &visit(session, people, None)?, now())?;
+            let closed = end(&home.lock()?, &visit(session, people, None)?, now())?;
             Ok(json!({"ok": true, "closed": closed}))
         }
     }

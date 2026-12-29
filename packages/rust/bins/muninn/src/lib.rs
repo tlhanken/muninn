@@ -6,6 +6,7 @@ mod commands;
 mod gate;
 mod hook;
 mod mcp;
+mod memory;
 mod serve;
 
 use std::io::{self, BufRead, Write};
@@ -41,6 +42,7 @@ Use
 
 Look after it
   verify                               Name entries that were lost or changed
+  learn                                Read what search by meaning has not read yet
   settle                               Close conversations that ended without a goodbye
   backup FOLDER                        Copy the home and compare every entry
   restore BACKUP FOLDER                Turn a backup into a home again
@@ -49,7 +51,7 @@ Look after it
 Check and measure
   check FOLDER                         List what is wrong with pages. Changes nothing.
   schema                               Print the JSON Schema that extraction must follow
-  eval FOLDER [--limit N] [--gate] [--model FILE]
+  eval FOLDER [--limit N] [--gate] [--model FILE] [--meaning FOLDER]
                                        Ask the questions in a golden set
 ";
 

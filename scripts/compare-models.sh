@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Files facts from the made-up conversations with three cheap models and writes
-# one report for each. Sends nothing but made-up words.
+# one report for each. Sends nothing but made-up words. Also fetches the small
+# model for search by meaning, because facts have to add something to that.
 #
 #   scripts/compare-models.sh [MODEL...]
 #
@@ -19,6 +20,8 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$reports"
+meaning=${MUNINN_MEANING:-${XDG_DATA_HOME:-$HOME/.local/share}/muninn/all-MiniLM-L6-v2}
+"$root/scripts/get-meaning-model.sh" "$meaning" >"$work/fetched"
 
 for model in "$@"; do
 	# These prices count only when a reply does not say what it cost, so they
@@ -38,9 +41,10 @@ TOML
 	report=$reports/$(printf %s "$model" | tr / _).md
 	echo "Asking $model. This can take some minutes."
 	if "$muninn" eval "$root/packages/rust/libs/muninn-eval/golden-100" --gate \
+		--meaning "$meaning" \
 		--model "$work/model.toml" >"$work/report"; then
 		mv "$work/report" "$report"
-		grep -E '^- (Facts|Leaks)|\*\*All\*\*' "$report"
+		grep -E '^- (Facts|Leaks)|^\| Category|\*\*All\*\*' "$report"
 	elif [ -s "$work/report" ]; then
 		mv "$work/report" "$report"
 		echo "A LEAK was found, see $report"

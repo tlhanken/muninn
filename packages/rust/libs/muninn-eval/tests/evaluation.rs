@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::Path;
 
-use muninn_eval::{Golden, Method, Report, run};
+use muninn_eval::{Golden, Helpers, Method, Report, run};
 use muninn_model::{Ask, Model, Reply};
 use muninn_vocab::Level;
 use serde_json::{Value, json};
@@ -16,7 +16,14 @@ fn golden() -> Golden {
 
 fn evaluate(golden: &Golden, gate: bool) -> Report {
     let folder = TempDir::new().expect("a folder");
-    run(golden, &folder.path().join("home"), 5, gate, None).expect("a report")
+    run(
+        golden,
+        &folder.path().join("home"),
+        5,
+        gate,
+        Helpers::default(),
+    )
+    .expect("a report")
 }
 
 #[cfg_attr(any(), bloomery("MUNINN-EVAL-RUN-001"))]
@@ -121,7 +128,11 @@ fn filed_facts_are_measured_next_to_plain_search() {
     .expect("a file");
     let golden = Golden::load(folder.path()).expect("a golden set");
     let home = folder.path().join("home");
-    let report = run(&golden, &home, 5, false, Some(&Standin)).expect("a report");
+    let helpers = Helpers {
+        model: Some(&Standin),
+        ..Helpers::default()
+    };
+    let report = run(&golden, &home, 5, false, helpers).expect("a report");
     assert_eq!(report.score(Method::Search, Some("reworded")), (0, 1));
     assert_eq!(report.score(Method::Facts, Some("reworded")), (1, 1));
     // What a fact gives away counts as a leak too.

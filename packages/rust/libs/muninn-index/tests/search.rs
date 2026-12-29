@@ -49,7 +49,7 @@ fn say(home: &Home, visit: &Visit, by: &str, text: &str, level: Level) -> String
 
 fn find(home: &Home, visit: &Visit, question: &str, mode: Mode) -> Vec<Hit> {
     let lock = home.lock().expect("the lock");
-    let index = Index::open(&lock).expect("an index");
+    let index = Index::open(&lock, None).expect("an index");
     index
         .find(&lock, visit, question, 100, mode, at(1))
         .expect("an answer")

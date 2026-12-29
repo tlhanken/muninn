@@ -5,8 +5,9 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::{env, fs, process};
 
-use muninn_eval::Golden;
+use muninn_eval::{Golden, Helpers};
 use muninn_index::{Index, Mode};
+use muninn_meaning::{Meaning, MiniLm};
 use muninn_model::Model;
 use muninn_store::{self as store, Error, Home};
 
@@ -94,6 +95,7 @@ fn look_after(args: &Args, words: &[&str], streams: &mut Streams<'_>) -> Found {
             let count = store::settle(&args.home()?.lock()?, now())?;
             say(out, format!("closed {count} episodes"))?
         }
+        ["learn"] => learn(args, out)?,
         ["backup", folder] => backup(args, Path::new(folder), out)?,
         ["restore", backup, folder] => {
             store::restore(Path::new(backup), Path::new(folder))?;
@@ -152,10 +154,10 @@ fn import(args: &Args, folder: &Path, out: &mut dyn Write) -> Outcome {
 }
 
 fn search(args: &Args, question: &str, out: &mut dyn Write) -> Outcome {
-    let home = args.home()?;
-    let home = home.lock()?;
+    let memory = args.memory()?;
+    let home = memory.home.lock()?;
     let visit = args.visit("command line".to_owned())?;
-    let index = Index::open(&home)?;
+    let index = memory.index(&home)?;
     let found = index.recall(&home, &visit, question, args.limit()?, Mode::Search, now())?;
     for fact in &found.facts {
         let trust = match fact.trust {
@@ -208,6 +210,20 @@ fn catalog(args: &Args, out: &mut dyn Write) -> Outcome {
     let filed = format!("{kept} new facts, {repeated} known already, {refused} refused");
     say(out, format!("{} episodes, {filed}, {cost}", done.episodes))?;
     Ok(u8::from(!done.failed.is_empty()))
+}
+
+/// Reads everything that search by meaning has not read yet. Others can use
+/// the home in between.
+fn learn(args: &Args, out: &mut dyn Write) -> Outcome {
+    let memory = args.memory()?;
+    loop {
+        let home = memory.home.lock()?;
+        let left = memory.index(&home)?.learn()?;
+        if left == 0 {
+            return say(out, "everything has been read".to_owned());
+        }
+        writeln!(out, "{left} left")?;
+    }
 }
 
 fn purge(args: &Args, streams: &mut Streams<'_>) -> Outcome {
@@ -295,8 +311,13 @@ fn eval(args: &Args, folder: &Path, out: &mut dyn Write) -> Outcome {
     let scratch = env::temp_dir().join(format!("muninn-eval-{}-{}", process::id(), now().unix()));
     let model = args.option("model").map(Path::new);
     let model = model.map(|path| args.model(path)).transpose()?;
-    let model = model.as_ref().map(|model| model as &dyn Model);
-    let report = muninn_eval::run(&golden, &scratch, args.limit()?, args.has("gate"), model);
+    let meaning = args.option("meaning").map(Path::new);
+    let meaning = meaning.map(MiniLm::open).transpose()?;
+    let helpers = Helpers {
+        meaning: meaning.as_ref().map(|meaning| meaning as &dyn Meaning),
+        model: model.as_ref().map(|model| model as &dyn Model),
+    };
+    let report = muninn_eval::run(&golden, &scratch, args.limit()?, args.has("gate"), helpers);
     // The folder is new and holds only what the evaluation made.
     let removed = fs::remove_dir_all(&scratch);
     let report = report?;

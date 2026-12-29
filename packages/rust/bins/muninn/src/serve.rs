@@ -21,13 +21,14 @@ use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper::{Method, Request, Response, StatusCode};
 use hyper_util::rt::TokioIo;
-use muninn_store::{Error, Home, settle};
+use muninn_store::{Error, settle};
 use serde_json::Value;
 use tokio::net::{UnixListener, UnixStream};
 use tokio::task::spawn_blocking;
 
 use crate::args::Args;
 use crate::mcp::{self, Fault, reply};
+use crate::memory::Memory;
 use crate::{Failure, Streams, gate, now};
 
 const PATH: &str = "/mcp";
@@ -40,7 +41,7 @@ const MISMATCH: i64 = -32020;
 type Answer = Response<Full<Bytes>>;
 
 pub(crate) fn run(args: &Args, streams: &mut Streams<'_>) -> Result<u8, Failure> {
-    let home = args.home()?;
+    let memory = args.memory()?;
     let gate = user(args.require("gate-user")?)?;
     let socket = Path::new(args.require("socket")?);
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -55,7 +56,7 @@ pub(crate) fn run(args: &Args, streams: &mut Streams<'_>) -> Result<u8, Failure>
             tokio::select! {
                 connection = listener.accept() => match connection {
                     Ok((stream, _)) if is_from(&stream, gate) => {
-                        tokio::spawn(talk(stream, home.clone()));
+                        tokio::spawn(talk(stream, memory.clone()));
                     }
                     Ok(_) => writeln!(streams.err, "refused a connection that is not from Gate")?,
                     Err(error) => {
@@ -64,7 +65,7 @@ pub(crate) fn run(args: &Args, streams: &mut Streams<'_>) -> Result<u8, Failure>
                     }
                 },
                 _ = timer.tick() => {
-                    let home = home.clone();
+                    let home = memory.home.clone();
                     let settled = spawn_blocking(move || settle(&home.lock()?, now())).await;
                     if let Ok(Err(error)) = settled {
                         writeln!(streams.err, "{error}")?;
@@ -110,18 +111,18 @@ fn listen(path: &Path) -> Result<UnixListener, Error> {
     Ok(listener)
 }
 
-async fn talk(stream: UnixStream, home: Home) {
-    let home = Arc::new(home);
+async fn talk(stream: UnixStream, memory: Memory) {
+    let memory = Arc::new(memory);
     let service = service_fn(move |request| {
-        let home = Arc::clone(&home);
-        async move { Ok::<_, Infallible>(answer(request, &home).await) }
+        let memory = Arc::clone(&memory);
+        async move { Ok::<_, Infallible>(answer(request, &memory).await) }
     });
     // A connection that breaks concerns only its own caller.
     let connection = http1::Builder::new().serve_connection(TokioIo::new(stream), service);
     connection.await.ok();
 }
 
-async fn answer(request: Request<Incoming>, home: &Home) -> Answer {
+async fn answer(request: Request<Incoming>, memory: &Memory) -> Answer {
     if request.uri().path() != PATH {
         return plain(StatusCode::NOT_FOUND, "the only path is /mcp");
     }
@@ -139,14 +140,14 @@ async fn answer(request: Request<Incoming>, home: &Home) -> Answer {
     let Ok(body) = Limited::new(body, LARGEST_BODY).collect().await else {
         return plain(StatusCode::PAYLOAD_TOO_LARGE, "the request is too large");
     };
-    let (body, home) = (body.to_bytes(), home.clone());
-    let work = move || respond(&parts.headers, &body, home);
+    let (body, memory) = (body.to_bytes(), memory.clone());
+    let work = move || respond(&parts.headers, &body, memory);
     let failed = |_| plain(StatusCode::INTERNAL_SERVER_ERROR, "the request failed");
     spawn_blocking(work).await.unwrap_or_else(failed)
 }
 
-fn respond(headers: &HeaderMap, body: &[u8], home: Home) -> Answer {
-    let server = match gate::admit(headers, home) {
+fn respond(headers: &HeaderMap, body: &[u8], memory: Memory) -> Answer {
+    let server = match gate::admit(headers, memory) {
         Ok(server) => server,
         Err(problem) => return plain(StatusCode::FORBIDDEN, &problem),
     };

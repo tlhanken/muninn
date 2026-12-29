@@ -88,7 +88,7 @@ impl Desk {
 
     fn recall(&self, visit: &Visit, question: &str, mode: Mode) -> Found {
         let lock = self.home.lock().expect("the lock");
-        let index = Index::open(&lock).expect("an index");
+        let index = Index::open(&lock, None).expect("an index");
         let found = index.recall(&lock, visit, question, 5, mode, at(1));
         found.expect("an answer")
     }

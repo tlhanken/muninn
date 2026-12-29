@@ -8,6 +8,7 @@ use std::time::UNIX_EPOCH;
 use muninn_store::{Error, Home, Result, Space};
 use rusqlite::{Connection, params};
 
+use crate::meaning::digest;
 use crate::{fact, sql};
 
 /// Reads files that are new or changed, and forgets those that are gone.
@@ -112,8 +113,8 @@ fn add(
         connection
             .execute(
                 "INSERT INTO entry
-                 (path, space, episode, session, number, line, by, at, origin, level, trust)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                 (path, space, episode, session, number, line, by, at, origin, level, trust, digest)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
                 params![
                     name,
                     space.name(),
@@ -126,6 +127,7 @@ fn add(
                     entry.origin.as_str(),
                     entry.level as i64,
                     entry.trust as i64,
+                    digest(&entry.text),
                 ],
             )
             .map_err(sql)?;

@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use muninn_catalog::catalog;
 use muninn_index::{Hit, Index, Mode};
+use muninn_meaning::Meaning;
 use muninn_model::Model;
 use muninn_store::{Home, NewEntry, Result, Visit, end, save};
 use muninn_transcript::Timestamp;
@@ -21,13 +22,21 @@ pub enum Method {
     Search,
     /// What Muninn offers by itself, from trusted words only.
     Automatic,
-    /// Search that also uses the facts a model has filed.
+    /// Search by words and meaning.
+    Meaning,
+    /// The best search there is, with the facts that a model has filed.
     Facts,
 }
 
 impl Method {
     /// Every method, plainest first.
-    pub const ALL: [Self; 4] = [Self::Nothing, Self::Search, Self::Automatic, Self::Facts];
+    pub const ALL: [Self; 5] = [
+        Self::Nothing,
+        Self::Search,
+        Self::Automatic,
+        Self::Meaning,
+        Self::Facts,
+    ];
 
     /// The name used in reports.
     pub const fn name(self) -> &'static str {
@@ -35,6 +44,7 @@ impl Method {
             Self::Nothing => "no memory",
             Self::Search => "plain search",
             Self::Automatic => "offered by itself",
+            Self::Meaning => "words and meaning",
             Self::Facts => "search with facts",
         }
     }
@@ -62,15 +72,24 @@ pub struct Outcome {
     pub microseconds: u128,
 }
 
+/// The models that take part.
+#[derive(Clone, Copy, Default)]
+pub struct Helpers<'a> {
+    /// Finds what means the same in other words.
+    pub meaning: Option<&'a dyn Meaning>,
+    /// Files facts.
+    pub model: Option<&'a dyn Model>,
+}
+
 /// Fills an empty folder with the conversations and asks the questions.
-/// Held-out questions are asked only when `gate` is set. With a model, facts
-/// are filed first and searched too.
+/// Held-out questions are asked only when `gate` is set. Facts and
+/// meaning are used only when there is a model for them.
 pub fn run(
     golden: &Golden,
     folder: &Path,
     limit: usize,
     gate: bool,
-    model: Option<&dyn Model>,
+    helpers: Helpers<'_>,
 ) -> Result<Report> {
     let conversations = &golden.conversations;
     let times = conversations.iter().filter_map(|c| Timestamp::parse(&c.at));
@@ -79,22 +98,27 @@ pub fn run(
     let home = Home::create(folder, first)?;
     let keys = fill(&home, golden, first)?;
     let after = Timestamp::from_unix(last.unix() + 86_400);
-    let filed = match model {
-        None => None,
-        Some(model) => {
-            let summary = catalog(&home, model, usize::MAX, after)?;
-            Some((model.name().to_owned(), summary))
-        }
-    };
-    let methods = Method::ALL.into_iter();
-    let methods = methods.filter(|m| *m != Method::Facts || filed.is_some());
-    let methods: Vec<_> = methods.collect();
+    let questions = golden.questions.iter().filter(|q| gate || !q.held_out);
+    let questions: Vec<_> = questions.collect();
     let mut outcomes = Vec::new();
-    let asked = golden.questions.iter().filter(|q| gate || !q.held_out);
-    for question in asked {
-        for &method in &methods {
-            outcomes.push(ask(&home, question, method, limit, after, &keys)?);
+    let mut ask_all = |method| -> Result<()> {
+        for question in &questions {
+            outcomes.push(ask(&home, question, method, limit, after, &keys, helpers)?);
         }
+        Ok(())
+    };
+    for method in [Method::Nothing, Method::Search, Method::Automatic] {
+        ask_all(method)?;
+    }
+    if helpers.meaning.is_some() {
+        ask_all(Method::Meaning)?;
+    }
+    // Filed last, so that the methods above cannot use the facts.
+    let mut filed = None;
+    if let Some(model) = helpers.model {
+        let summary = catalog(&home, model, usize::MAX, after)?;
+        filed = Some((model.name().to_owned(), summary));
+        ask_all(Method::Facts)?;
     }
     Ok(Report {
         revision: golden.revision.clone(),
@@ -150,6 +174,7 @@ fn ask(
     limit: usize,
     now: Timestamp,
     keys: &BTreeMap<String, String>,
+    helpers: Helpers<'_>,
 ) -> Result<Outcome> {
     let visit = Visit {
         session: format!("{} {}", question.id, method.name()),
@@ -160,9 +185,9 @@ fn ask(
     let mut facts = Vec::new();
     let hits = match method {
         Method::Nothing => Vec::new(),
-        Method::Facts => {
+        Method::Meaning | Method::Facts => {
             let home = home.lock()?;
-            let index = Index::open(&home)?;
+            let index = Index::open(&home, helpers.meaning)?;
             let found = index.recall(&home, &visit, &question.ask, limit, Mode::Search, now)?;
             facts = found.facts;
             found.entries
@@ -211,5 +236,5 @@ fn find(
     now: Timestamp,
 ) -> Result<Vec<Hit>> {
     let home = home.lock()?;
-    Index::open(&home)?.find(&home, visit, question, limit, mode, now)
+    Index::open(&home, None)?.find(&home, visit, question, limit, mode, now)
 }
