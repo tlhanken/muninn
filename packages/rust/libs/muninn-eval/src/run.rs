@@ -115,6 +115,10 @@ pub fn run(
     let qmd = qmd.transpose()?;
     let best = engine(&helpers, qmd.as_ref());
     let mut ask_all = |method, engine| -> Result<()> {
+        // The first question should not suffer from what is still unread.
+        let lock = home.lock()?;
+        Index::open(&lock, engine)?.learn(&lock)?;
+        drop(lock);
         for question in &questions {
             outcomes.push(ask(&home, question, method, limit, after, &keys, engine)?);
         }
