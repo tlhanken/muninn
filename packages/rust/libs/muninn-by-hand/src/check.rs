@@ -1,20 +1,19 @@
 //! `muninn check`: reads a folder and reports what is wrong.
 
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
-use std::{
-    fs,
-    io::{self, Write},
-};
+use std::{fs, io};
 
 use muninn_format::{Finding, Folder, Page, Severity, check};
+use muninn_store::{Error, Result};
+use serde_json::json;
+
+use crate::told::Told;
 
 /// Checks a folder. Files are only ever opened for reading.
-pub fn run(root: &Path, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
+pub fn check_folder(root: &Path) -> Result<Told> {
     let mut files = Vec::new();
-    if let Err(error) = find_pages(root, &mut files) {
-        writeln!(err, "cannot read {}: {error}", root.display())?;
-        return Ok(2);
-    }
+    find_pages(root, &mut files).map_err(Error::io(root))?;
     files.sort();
 
     let mut findings = Vec::new();
@@ -34,27 +33,38 @@ pub fn run(root: &Path, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<
     }
     findings.extend(check(&Folder::new(pages)));
 
+    let mut text = String::new();
     for finding in &findings {
-        writeln!(out, "{}", describe(finding))?;
+        let _ = writeln!(text, "{}", describe(finding));
     }
     let count = |severity| findings.iter().filter(|f| f.severity == severity).count();
     let errors = count(Severity::Error);
-    writeln!(
-        out,
-        "{} pages, {errors} errors, {} warnings, {} notes",
-        files.len(),
-        count(Severity::Warning),
-        count(Severity::Note),
-    )?;
-    Ok(u8::from(errors > 0))
+    let (warnings, notes) = (count(Severity::Warning), count(Severity::Note));
+    let pages = files.len();
+    let _ = writeln!(
+        text,
+        "{pages} pages, {errors} errors, {warnings} warnings, {notes} notes"
+    );
+    let found = findings.iter().map(|finding| {
+        json!({
+            "file": finding.path, "line": finding.line, "severity": name(finding.severity),
+            "code": finding.code, "message": finding.message,
+        })
+    });
+    let json = json!({"pages": pages, "errors": errors, "findings": found.collect::<Vec<_>>()});
+    Ok(Told::new(text, json).unless(errors > 0))
 }
 
-fn describe(finding: &Finding) -> String {
-    let severity = match finding.severity {
+const fn name(severity: Severity) -> &'static str {
+    match severity {
         Severity::Error => "error",
         Severity::Warning => "warning",
         Severity::Note => "note",
-    };
+    }
+}
+
+fn describe(finding: &Finding) -> String {
+    let severity = name(finding.severity);
     format!(
         "{}:{}: {severity} {}: {}",
         finding.path, finding.line, finding.code, finding.message
@@ -62,7 +72,7 @@ fn describe(finding: &Finding) -> String {
 }
 
 /// Reads one page and proves that writing it back would change nothing.
-fn read(file: &Path) -> Result<Page, (&'static str, String)> {
+fn read(file: &Path) -> std::result::Result<Page, (&'static str, String)> {
     let bytes = fs::read(file).map_err(|error| ("Unreadable", error.to_string()))?;
     let text = String::from_utf8(bytes)
         .map_err(|_| ("NotText", "the file is not UTF-8 text".to_owned()))?;

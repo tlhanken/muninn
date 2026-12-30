@@ -1,0 +1,19 @@
+[dependencies]
+muninn-catalog = { workspace = true }
+muninn-format = { workspace = true }
+muninn-index = { workspace = true }
+muninn-store = { workspace = true }
+muninn-transcript = { workspace = true }
+muninn-vocab = { workspace = true }
+rusqlite = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true
+
+[package]
+description = "What a person does with a memory by hand, told to people and to programs"
+edition.workspace = true
+license.workspace = true
+name = "muninn-by-hand"
+version.workspace = true

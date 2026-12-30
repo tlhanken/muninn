@@ -1,0 +1,15 @@
+//! What a person does with a memory by hand, and how a command tells it to
+//! people and to programs.
+
+mod browse;
+mod change;
+mod check;
+mod describe;
+mod look;
+mod told;
+
+pub use change::{confirm, correct, forget, remember};
+pub use check::check_folder;
+pub use describe::{found_json, offered_json};
+pub use look::{Reader, people, spaces};
+pub use told::{Told, failed};

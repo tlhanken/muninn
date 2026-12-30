@@ -9,7 +9,7 @@ use crate::Mode;
 
 /// What a condition is for.
 #[derive(Clone, Copy, Debug)]
-pub(crate) enum Table {
+pub enum Table {
     /// Things that were said.
     Entries,
     /// What is known. The table has to be called `entry` in the query.
@@ -18,9 +18,11 @@ pub(crate) enum Table {
 
 /// A condition on the `entry` table, with its values.
 #[derive(Debug)]
-pub(crate) struct Access {
-    pub(crate) condition: String,
-    pub(crate) values: Vec<Value>,
+pub struct Access {
+    /// SQL, with a question mark for each value.
+    pub condition: String,
+    /// The values, in order.
+    pub values: Vec<Value>,
     /// The names of the spaces that may be read, at least in part.
     pub(crate) spaces: Vec<String>,
 }
@@ -29,7 +31,7 @@ pub(crate) struct Access {
 /// entry was said, and the model must be allowed to read the entry's level.
 /// What is offered automatically is also trusted, and not from the
 /// conversation that is going on.
-pub(crate) fn access(home: &Home, visit: &Visit, table: Table, mode: Mode) -> Result<Access> {
+pub fn access(home: &Home, visit: &Visit, table: Table, mode: Mode) -> Result<Access> {
     let mut readable: Vec<(String, Timestamp)> = Vec::new();
     // Nobody present means nobody to show anything to.
     if !visit.people.is_empty() {

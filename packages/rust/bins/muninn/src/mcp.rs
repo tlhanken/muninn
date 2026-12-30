@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 
 use crate::args::Args;
 use crate::memory::Memory;
-use crate::{Failure, Streams, hook, now};
+use crate::{Failure, Streams, now};
 
 pub(crate) const CURRENT: &str = "2026-07-28";
 pub(crate) const OLDER: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -184,7 +184,7 @@ impl Server {
             )),
             "search" => {
                 let found = self.find(text("query")?, limit(params), Mode::Search);
-                found.map(|found| hook::found_json(&found))
+                found.map(|found| muninn_by_hand::found_json(&found))
             }
             "recall" => {
                 let earlier = texts(params, "earlier")?;
@@ -202,7 +202,8 @@ impl Server {
                     project: project.as_deref(),
                     seen: &seen[seen.len().saturating_sub(SEEN)..],
                 };
-                self.offer(&work).map(|found| hook::offered_json(&found))
+                self.offer(&work)
+                    .map(|found| muninn_by_hand::offered_json(&found))
             }
             "note" => self.note(text("text")?),
             _ => return Err(Fault::new(-32602, format!("there is no tool `{name}`"))),

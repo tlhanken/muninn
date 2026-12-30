@@ -6,6 +6,7 @@
 
 mod compare;
 mod confirm;
+mod correct;
 mod extract;
 mod shelf;
 mod spending;
@@ -18,7 +19,8 @@ use muninn_model::{Ask, Model};
 use muninn_store::{Error, Home, Locked, Person, Result, Space};
 use muninn_transcript::Timestamp;
 
-pub use confirm::confirm;
+pub use confirm::{confirm, forget};
+pub use correct::correct;
 pub use spending::{dollars, spent};
 
 use extract::Batch;

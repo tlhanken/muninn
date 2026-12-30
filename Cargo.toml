@@ -1,6 +1,7 @@
 [workspace]
 members = [
   "packages/rust/bins/muninn",
+  "packages/rust/libs/muninn-by-hand",
   "packages/rust/libs/muninn-catalog",
   "packages/rust/libs/muninn-disk",
   "packages/rust/libs/muninn-eval",
@@ -28,6 +29,7 @@ hyper = { default-features = false, features = [
   "server",
 ], version = "1" }
 hyper-util = { default-features = false, features = ["tokio"], version = "0.1" }
+muninn-by-hand = { default-features = false, path = "packages/rust/libs/muninn-by-hand" }
 muninn-catalog = { default-features = false, path = "packages/rust/libs/muninn-catalog" }
 muninn-disk = { default-features = false, path = "packages/rust/libs/muninn-disk" }
 muninn-eval = { default-features = false, path = "packages/rust/libs/muninn-eval" }

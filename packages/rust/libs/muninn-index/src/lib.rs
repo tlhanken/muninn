@@ -20,6 +20,7 @@ use muninn_qmd::Searcher;
 use muninn_store::{Error, Home, Locked, Result};
 use rusqlite::Connection;
 
+pub use access::{Access, Table, access};
 pub use fact::FactHit;
 pub use query::{Hit, Mode};
 pub use recall::Found;
@@ -121,6 +122,11 @@ impl<'a> Index<'a> {
         }
     }
 
+    /// Where to ask, with the condition from [`access`].
+    pub const fn connection(&self) -> &Connection {
+        &self.connection
+    }
+
     /// Throws the index away, with everything that QMD made.
     pub fn delete(home: &Locked<'_>) -> Result<()> {
         for end in ["", "-journal", "-wal", "-shm"] {
@@ -153,6 +159,7 @@ fn file(home: &Home) -> PathBuf {
     home.root().join(FILE)
 }
 
-fn sql(error: rusqlite::Error) -> Error {
+/// Names an error of SQLite as one of the index.
+pub fn sql(error: rusqlite::Error) -> Error {
     Error::Refused("Index", error.to_string())
 }

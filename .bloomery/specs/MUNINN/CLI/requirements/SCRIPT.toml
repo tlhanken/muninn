@@ -1,0 +1,23 @@
+schema_version = 1
+group = "SCRIPT"
+
+[[requirements]]
+id = "MUNINN-CLI-SCRIPT-001"
+title = "One document"
+manual = false
+design = "design/script.md"
+ears = { type = "event", trigger = "a command is run with --json", system = "muninn command", action = "print one JSON document, also when it fails" }
+
+[[requirements]]
+id = "MUNINN-CLI-SCRIPT-002"
+title = "Nothing hidden"
+manual = false
+design = "design/script.md"
+ears = { type = "unwanted_behavior", trigger = "text holds characters that hide or reorder it", system = "muninn command", action = "write them out" }
+
+[[requirements]]
+id = "MUNINN-CLI-SCRIPT-003"
+title = "Help for each command"
+manual = false
+design = "design/script.md"
+ears = { type = "event", trigger = "a command is run with --help", system = "muninn command", action = "explain that command alone" }

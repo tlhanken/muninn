@@ -142,13 +142,10 @@ fn allowed(home: &Locked<'_>, visit: &Visit, mode: Mode) -> Result<Vec<String>> 
 /// A group of memories that the same conversations may see.
 fn group(space: &str, level: u8, trust: u8) -> String {
     // A number that is not known counts as the strictest.
-    let level = Level::ALL.get(usize::from(level));
-    let level = level.unwrap_or(&Level::KeepLocal);
-    let trust = Trust::ALL.get(usize::from(trust));
-    let trust = if trust == Some(&Trust::Trusted) {
-        "trusted"
-    } else {
-        "untrusted"
+    let level = Level::numbered(level, Level::KeepLocal);
+    let trust = match Trust::numbered(trust, Trust::Untrusted) {
+        Trust::Trusted => "trusted",
+        Trust::Untrusted => "untrusted",
     };
     format!("{}-{level}-{trust}", file_name(space))
 }

@@ -1,7 +1,6 @@
 //! What the `muninn` command does, apart from starting and stopping.
 
 mod args;
-mod check;
 mod commands;
 mod gate;
 mod hook;
@@ -19,7 +18,10 @@ use muninn_transcript::Timestamp;
 use args::Args;
 
 const USAGE: &str = "\
-Usage: muninn COMMAND [--home FOLDER]     MUNINN_HOME is used without --home
+Usage: muninn COMMAND [--home FOLDER] [--json]
+
+MUNINN_HOME is used without --home. --json prints one JSON document instead of text.
+`muninn COMMAND --help` explains one command, and --version prints the version.
 
 Set up
   init                                 Make a new home in an empty folder
@@ -29,12 +31,34 @@ Set up
   import FOLDER --source ID --people ID,ID
                                        Bring in old notes as untrusted entries
 
-Use
+Read. --people names everyone who will see it, agents included, and --clearance what
+they may read: open (as if left out), private or keep-local.
   search QUESTION --people ID,ID [--clearance LEVEL] [--limit N]
+                                       Find what is known and what was said
+  recall QUESTION --people ID,ID [--clearance LEVEL] [--limit N] [--project NAME]
+                                       See what an agent would be offered
+  show ID --people ID,ID [--clearance LEVEL]
+                                       One fact, message or conversation, or all about a page
+  conversations --people ID,ID [--clearance LEVEL]
+                                       List conversations, newest first
+  pages --people ID,ID [--clearance LEVEL]
+                                       List what there are facts about
+  people                               List everyone who is registered
+  spaces                               List the spaces and who can read them
+
+Change. --by is taken at its word.
+  remember TEXT --by ID --people ID,ID [--level LEVEL] [--source SOURCE]
+                                       Save something that all of these may know. With - as
+                                       TEXT it comes from standard input and counts as pasted,
+                                       so untrusted, unless --source says typed
   confirm ID... --by ID                Mark entries or facts as trusted
+  correct ID TEXT --by ID              Replace a fact with better words
+  forget ID... --by ID                 No longer find or offer these facts
+  purge --by ID                        Remove a leaked secret, read from standard input
+
+Agents and models
   catalog [--limit N] [--model FILE] [--again EPISODE]
                                        File facts from closed conversations with a model
-  purge --by ID                        Remove a leaked secret, read from standard input
   mcp --people ID,ID --as ID [--clearance LEVEL] [--session NAME]
                                        Serve one agent over standard input and output
   serve --socket PATH --gate-user USER Serve every agent that comes through Gate
@@ -90,12 +114,28 @@ impl From<Error> for Failure {
 /// Runs one command and returns its exit status: 0 when all is well, 1 when
 /// it found or met a problem, and 2 when it could not run.
 pub fn run(args: &[String], home: Option<PathBuf>, streams: &mut Streams<'_>) -> io::Result<u8> {
+    let as_json = args.iter().any(|arg| arg == "--json");
     let result = Args::parse(args, home).and_then(|args| commands::run(&args, streams));
     match result {
         Ok(status) => Ok(status),
         Err(Failure::Output(error)) => Err(error),
+        Err(Failure::Usage(message)) if as_json => {
+            write!(streams.out, "{}", muninn_by_hand::failed("Usage", &message))?;
+            Ok(2)
+        }
+        Err(Failure::Store(error)) if as_json => {
+            write!(
+                streams.out,
+                "{}",
+                muninn_by_hand::failed(error.code(), &error.to_string())
+            )?;
+            Ok(2)
+        }
         Err(Failure::Usage(message)) => {
-            writeln!(streams.err, "{message}\n\n{USAGE}")?;
+            writeln!(
+                streams.err,
+                "{message}\n`muninn --help` lists every command"
+            )?;
             Ok(2)
         }
         Err(Failure::Store(error)) => {

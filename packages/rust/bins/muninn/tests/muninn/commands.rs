@@ -206,6 +206,8 @@ fn provider(answers: Vec<Value>) -> (String, JoinHandle<Vec<String>>) {
 }
 
 #[cfg_attr(any(), bloomery("MUNINN-CATALOG-FACT-005"))]
+#[cfg_attr(any(), bloomery("MUNINN-CLI-CHANGE-002"))]
+#[cfg_attr(any(), bloomery("MUNINN-CLI-LOOK-003"))]
 #[test]
 fn facts_are_filed_and_found_from_the_command_line() {
     let household = Household::new();
@@ -252,6 +254,51 @@ fn facts_are_filed_and_found_from_the_command_line() {
     let (status, out, _) = run(&["check", pages.to_str().expect("a UTF-8 path")], "");
     assert_eq!(status, 0, "{out}");
     assert_eq!(household.ok(&["verify"], ""), "0 problems\n");
+    a_person_changes(&household, id);
+}
+
+/// Corrects this fact and then forgets it.
+fn a_person_changes(household: &Household, id: &str) {
+    let people = ["--people", "p_robin,a_muninn", "--clearance", "private"];
+    let look = |words: &[&str]| household.run(&[words, &people].concat(), "").1;
+    assert!(look(&["pages"]).contains("pages/boiler.md  boiler  1 facts\n"));
+    assert!(look(&["show", "boiler"]).contains(id));
+
+    let text = "The heating password is zebra-torch";
+    let out = household.ok(&["correct", id, text, "--by", "p_robin"], "");
+    assert!(out.contains("taken at their word"), "{out}");
+    let new = out.split_whitespace().next().expect("the new ID");
+    let shown = look(&["show", new]);
+    assert!(
+        shown.contains(text) && shown.contains("from: ep_"),
+        "{shown}"
+    );
+    let offered = look(&["recall", "What is the heating password?"]);
+    assert!(offered.contains(new) && !offered.contains(id), "{offered}");
+
+    let out = household.ok(&["forget", new, "--by", "p_robin"], "");
+    assert!(
+        out.starts_with("forgot 1\n") && out.contains("brings them back"),
+        "{out}"
+    );
+    for words in [
+        &["search", "heating password"][..],
+        &["recall", "heating password"],
+    ] {
+        assert!(!look(words).contains(new), "{words:?}");
+    }
+    assert_eq!(
+        household
+            .run(&["forget", "f_none", "--by", "p_robin"], "")
+            .0,
+        1
+    );
+    assert_eq!(
+        household
+            .run(&["forget", "ep_1#m_1", "--by", "p_robin"], "")
+            .0,
+        2
+    );
 }
 
 #[cfg_attr(any(), bloomery("MUNINN-RECALL-MEANING-005"))]

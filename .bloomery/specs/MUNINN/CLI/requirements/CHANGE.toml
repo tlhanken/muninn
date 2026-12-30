@@ -1,0 +1,16 @@
+schema_version = 1
+group = "CHANGE"
+
+[[requirements]]
+id = "MUNINN-CLI-CHANGE-001"
+title = "Saving by hand"
+manual = false
+design = "design/change.md"
+ears = { type = "event", trigger = "a person saves something by hand", system = "muninn command", action = "mark it as trusted only when they typed it themselves" }
+
+[[requirements]]
+id = "MUNINN-CLI-CHANGE-002"
+title = "Changing by hand"
+manual = false
+design = "design/change.md"
+ears = { type = "event", trigger = "a person corrects or forgets a fact", system = "muninn command", action = "stop finding and offering the old one, and say what was kept" }

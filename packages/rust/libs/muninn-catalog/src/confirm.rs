@@ -1,44 +1,71 @@
-//! A person says that a fact is right.
+//! A person says that a fact is right, or that it should be forgotten.
 
 use std::collections::BTreeSet;
 
 use muninn_disk::git;
-use muninn_store::{Error, Locked, Result};
+use muninn_format::Labels;
+use muninn_store::{Error, Locked, Result, Space};
 use muninn_transcript::Timestamp;
-use muninn_vocab::{Confidence, Trust};
+use muninn_vocab::{Confidence, Flag, Trust};
 
 use crate::shelf::Shelf;
 
 /// Marks facts and relations as confirmed. Only a member of their space can.
 /// Returns how many there were.
 pub fn confirm(home: &Locked<'_>, ids: &[String], by: &str, now: Timestamp) -> Result<usize> {
+    relabel(home, ids, by, now, "Confirm facts", |labels| {
+        labels.written_trust = Some(Trust::Trusted);
+        labels.conf = Confidence::Confirmed;
+        labels.flag = None;
+    })
+}
+
+/// Marks facts and relations as suppressed, so that they are neither found nor
+/// offered. The line stays on its page, which is what keeps the same fact from
+/// being filed again. Confirming it brings it back. Returns how many there
+/// were.
+pub fn forget(home: &Locked<'_>, ids: &[String], by: &str, now: Timestamp) -> Result<usize> {
+    relabel(home, ids, by, now, "Forget facts", |labels| {
+        labels.flag = Some(Flag::Suppressed);
+    })
+}
+
+/// The spaces that someone may change: those they have been in from the start.
+/// Someone who joined later may not know what they are deciding about.
+pub(crate) fn own_spaces(home: &Locked<'_>, by: &str) -> Result<Vec<Space>> {
     let known = home.people()?.iter().any(|person| person.id == by);
     if !known || !by.starts_with("p_") {
-        let message = "only a registered person can confirm a fact".to_owned();
+        let message = "only a registered person can decide about a fact".to_owned();
         return Err(Error::Refused("NotAPerson", message));
     }
-    let mut confirmed = 0;
-    for space in home.spaces()? {
-        // Someone who joined later may not know what they are confirming.
-        let start = space.readable_since(&BTreeSet::from([by.to_owned()]));
-        if start != Some(Timestamp::from_unix(0)) {
-            continue;
-        }
+    let by = BTreeSet::from([by.to_owned()]);
+    let start = Some(Timestamp::from_unix(0));
+    let mut spaces = home.spaces()?;
+    spaces.retain(|space| space.readable_since(&by) == start);
+    Ok(spaces)
+}
+
+fn relabel(
+    home: &Locked<'_>,
+    ids: &[String],
+    by: &str,
+    now: Timestamp,
+    what: &str,
+    change: impl Fn(&mut Labels),
+) -> Result<usize> {
+    let mut changed = 0;
+    for space in own_spaces(home, by)? {
         let mut shelf = Shelf::open(&space)?;
         let mut here = 0;
         for id in ids {
-            here += usize::from(shelf.relabel(id, |labels| {
-                labels.written_trust = Some(Trust::Trusted);
-                labels.conf = Confidence::Confirmed;
-                labels.flag = None;
-            })?);
+            here += usize::from(shelf.relabel(id, &change)?);
         }
         if here > 0 {
             shelf.write()?;
-            let message = format!("Confirm facts\n\nActor: {by}");
+            let message = format!("{what}\n\nActor: {by}");
             git::commit(space.path(), &message, now.unix())?;
-            confirmed += here;
+            changed += here;
         }
     }
-    Ok(confirmed)
+    Ok(changed)
 }

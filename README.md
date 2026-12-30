@@ -101,6 +101,17 @@ programs that npm downloads may not start.
     muninn person a_claude Claude
     muninn search "when is piano" --people p_robin --clearance private
 
+    muninn remember "Piano is on Tuesday" --by p_robin --people p_robin
+    muninn conversations --people p_robin --clearance private
+    muninn recall "when is piano" --people p_robin --clearance private
+    muninn correct f_1 "Piano is on Wednesday" --by p_robin
+    muninn forget f_1 --by p_robin
+
+`recall` shows what an agent would be offered. `correct` keeps the old fact in History,
+and `forget` hides a fact but keeps its line. Every command prints one JSON document with
+`--json`, and exits with 0 when all is well, 1 when it found a problem and 2 when it could
+not run. `muninn COMMAND --help` explains one command.
+
 `muninn --help` lists the rest. To give an agent memory tools over the Model
 Context Protocol, start this from the agent's settings:
 

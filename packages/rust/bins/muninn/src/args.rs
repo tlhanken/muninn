@@ -26,9 +26,11 @@ const VALUES: &[&str] = &[
     "meaning",
     "qmd",
     "again",
+    "project",
+    "level",
 ];
 /// Options that stand alone.
-const SWITCHES: &[&str] = &["gate"];
+const SWITCHES: &[&str] = &["gate", "json", "help", "version"];
 
 /// A command line, split into words and options.
 #[derive(Debug, Default)]
@@ -46,7 +48,7 @@ impl Args {
         }
         let mut args = args.iter();
         while let Some(arg) = args.next() {
-            let Some(name) = arg.strip_prefix("--").filter(|name| *name != "help") else {
+            let Some(name) = arg.strip_prefix("--").filter(|name| !name.is_empty()) else {
                 parsed.words.push(arg.clone());
                 continue;
             };
@@ -74,6 +76,20 @@ impl Args {
     pub(crate) fn require(&self, name: &str) -> Result<&str, Failure> {
         let missing = || Failure::Usage(format!("--{name} is missing"));
         self.option(name).ok_or_else(missing)
+    }
+
+    /// An option whose value is one of a few words.
+    pub(crate) fn word<T>(
+        &self,
+        name: &str,
+        parse: fn(&str) -> Option<T>,
+        words: &str,
+    ) -> Result<Option<T>, Failure> {
+        let Some(word) = self.option(name) else {
+            return Ok(None);
+        };
+        let wrong = || Failure::Usage(format!("--{name} is {words}"));
+        parse(word).map(Some).ok_or_else(wrong)
     }
 
     pub(crate) fn limit(&self) -> Result<usize, Failure> {
@@ -111,12 +127,8 @@ impl Args {
     /// The conversation that the options describe. Without a clearance the
     /// model may read only what anyone may read.
     pub(crate) fn visit(&self, session: String) -> Result<Visit, Failure> {
-        let clearance = match self.option("clearance") {
-            None => Level::Open,
-            Some(word) => Level::parse(word).ok_or_else(|| {
-                Failure::Usage("--clearance is open, private or keep-local".to_owned())
-            })?,
-        };
+        let clearance = self.word("clearance", Level::parse, "open, private or keep-local")?;
+        let clearance = clearance.unwrap_or(Level::Open);
         Ok(Visit {
             session: self.option("session").map_or(session, str::to_owned),
             people: self.people()?,

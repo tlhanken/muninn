@@ -36,11 +36,13 @@ impl Shelf {
     }
 
     /// Takes out what rests only on this episode, except what a person has
-    /// confirmed. This makes cataloging it again safe.
+    /// confirmed or wants forgotten. This makes cataloging it again safe.
     pub(crate) fn forget(&mut self, episode: &str) {
         let start = format!("{episode}#");
         let only_here = |labels: &Labels| {
-            labels.conf != Confidence::Confirmed && labels.ev.iter().all(|e| e.starts_with(&start))
+            labels.conf != Confidence::Confirmed
+                && labels.flag != Some(Flag::Suppressed)
+                && labels.ev.iter().all(|e| e.starts_with(&start))
         };
         for (name, page) in &mut self.pages {
             let facts = facts(page).into_iter();
@@ -251,6 +253,32 @@ impl Shelf {
             }
         }
         Ok((self.kept, self.repeated))
+    }
+
+    /// The fact with this ID, wherever it is.
+    pub(crate) fn find(&self, id: &str) -> Option<Fact> {
+        let mut facts = self.pages.values().flat_map(facts);
+        facts.find(|fact| fact.id() == id)
+    }
+
+    /// Puts a fact in the place of another, which goes to History.
+    pub(crate) fn replace(&mut self, old: &Fact, new: &Fact) -> Result<()> {
+        for (name, page) in &mut self.pages {
+            if !facts(page).iter().any(|fact| fact.id() == old.id()) {
+                continue;
+            }
+            let mut ended = old.labels().clone();
+            ended.until = Some(new.labels().learned);
+            ended.replaced_by = Some(new.id().to_owned());
+            let ended = Fact::new(old.id(), old.statement(), ended);
+            let ended = ended.map_err(|e| Error::Refused("Unwritable", e.to_string()))?;
+            page.remove(old.id());
+            page.add_history(&ended);
+            page.add_fact(new);
+            self.changed.insert(name.clone());
+            return Ok(());
+        }
+        Ok(())
     }
 
     /// Changes the labels of a fact or relation, wherever it is.

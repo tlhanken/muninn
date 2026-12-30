@@ -33,6 +33,11 @@ macro_rules! words {
             pub fn parse(word: &str) -> Option<Self> {
                 match word { $($word => Some(Self::$variant),)+ _ => None }
             }
+
+            /// The value with this place in [`Self::ALL`].
+            pub fn numbered(number: u8, otherwise: Self) -> Self {
+                Self::ALL.get(usize::from(number)).copied().unwrap_or(otherwise)
+            }
         }
 
         impl std::fmt::Display for $name {

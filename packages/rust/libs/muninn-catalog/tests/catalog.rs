@@ -4,7 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeSet, VecDeque};
 use std::fs;
 
-use muninn_catalog::{Summary, again, catalog, confirm, spent};
+use muninn_catalog::{Summary, again, catalog, confirm, correct, forget, spent};
 use muninn_format::{Fact, Page};
 use muninn_model::{Ask, Model, Reply};
 use muninn_store::{Home, NewEntry, Result, Visit, end, save};
@@ -464,6 +464,110 @@ fn cataloging_again_undoes_the_first_time() {
     assert_eq!(facts.len(), 1);
     assert_eq!(facts[0].labels().until, None);
     assert_ne!(desk.pages()[0].1.to_string(), before);
+}
+
+/// One fact on Robin's page, learned from a message with this level.
+fn known(level: Level) -> (Desk, String, String) {
+    let desk = Desk::new();
+    let said = [("p_robin", "I work at the library.", None, level)];
+    let episode = desk.talk(0, &said);
+    let mut model = Standin::new([library()]);
+    model.clearance = Level::KeepLocal;
+    desk.catalog(&model, 1);
+    let id = desk.facts()[0].id().to_owned();
+    (desk, episode, id)
+}
+
+fn library() -> Value {
+    let words = ("Robin works at the library", "work at the library");
+    answer(&[ROBIN], &[fact("Robin", words.0, 1, words.1)], &[])
+}
+
+#[cfg_attr(any(), bloomery("MUNINN-CATALOG-HAND-001"))]
+#[cfg_attr(any(), bloomery("MUNINN-CATALOG-HAND-002"))]
+#[test]
+fn a_correction_replaces_the_fact_and_rests_on_what_was_said() {
+    for level in [Level::Open, Level::Private, Level::KeepLocal] {
+        let (desk, episode, old) = known(level);
+        let lock = desk.home.lock().expect("the lock");
+        let new = correct(&lock, &old, "Robin runs the library", "p_robin", at(2));
+        let new = new.expect("a new fact");
+        let facts = desk.facts();
+        let find = |id: &str| facts.iter().find(|f| f.id() == id).expect("a fact").clone();
+        assert_eq!(find(&old).labels().replaced_by.as_ref(), Some(&new));
+        let fact = find(&new);
+        let labels = fact.labels();
+        assert_eq!(fact.statement(), "Robin runs the library");
+        assert_eq!(
+            (labels.conf, labels.level()),
+            (Confidence::Confirmed, level)
+        );
+        assert_eq!(
+            (labels.by.as_str(), labels.trust()),
+            ("p_robin", Trust::Trusted)
+        );
+        assert_eq!(labels.ev.len(), 2);
+        assert_eq!(labels.ev[1], format!("{episode}#m_1"));
+
+        // Cataloging again what the correction was said in does not undo it.
+        let place = labels.ev[0].split_once('#').expect("a place").0;
+        assert!(again(&lock, place).expect("an answer"));
+        drop(lock);
+        desk.catalog(&Standin::new([]), 3);
+        assert!(desk.facts().iter().any(|f| f.id() == new));
+    }
+}
+
+#[cfg_attr(any(), bloomery("MUNINN-CATALOG-HAND-003"))]
+#[test]
+fn a_correction_that_is_refused_saves_nothing() {
+    let (desk, _, id) = known(Level::Private);
+    let refused = |id: &str, text: &str, by: &str| {
+        let lock = desk.home.lock().expect("the lock");
+        let error = correct(&lock, id, text, by, at(2)).expect_err("refused");
+        let spaces = desk.home.spaces().expect("spaces");
+        let count = spaces[0].transcripts().expect("paths").len();
+        (error.code(), count)
+    };
+    assert_eq!(refused(&id, "x", "a_muninn"), ("NotAPerson", 1));
+    assert_eq!(refused(&id, "x", "p_sam"), ("UnknownFact", 1));
+    assert_eq!(refused("f_none", "x", "p_robin"), ("UnknownFact", 1));
+    assert_eq!(refused(&id, "two\nlines", "p_robin"), ("Unwritable", 1));
+
+    let lock = desk.home.lock().expect("the lock");
+    forget(&lock, std::slice::from_ref(&id), "p_robin", at(2)).expect("a count");
+    drop(lock);
+    assert_eq!(refused(&id, "x", "p_robin"), ("NotCurrent", 1));
+    let lock = desk.home.lock().expect("the lock");
+    confirm(&lock, std::slice::from_ref(&id), "p_robin", at(2)).expect("a count");
+    // Sam would read the new words, but was not there for the old ones.
+    lock.join("a_muninn+p_robin", "p_sam", at(2))
+        .expect("a member");
+    drop(lock);
+    assert_eq!(refused(&id, "x", "p_robin"), ("JoinedLater", 1));
+}
+
+#[cfg_attr(any(), bloomery("MUNINN-CATALOG-HAND-004"))]
+#[test]
+fn a_forgotten_fact_does_not_come_back_by_itself() {
+    let (desk, episode, id) = known(Level::Private);
+    let ids = [id];
+    let lock = desk.home.lock().expect("the lock");
+    let error = forget(&lock, &ids, "a_muninn", at(2)).expect_err("an agent");
+    assert_eq!(error.code(), "NotAPerson");
+    assert_eq!(forget(&lock, &ids, "p_sam", at(2)).expect("a count"), 0);
+    assert_eq!(forget(&lock, &ids, "p_robin", at(2)).expect("a count"), 1);
+    assert!(again(&lock, &episode).expect("an answer"));
+    drop(lock);
+    desk.catalog(&Standin::new([library()]), 3);
+    let facts = desk.facts();
+    assert_eq!(facts.len(), 1);
+    assert_eq!(facts[0].labels().flag, Some(Flag::Suppressed));
+
+    // Only a person brings it back.
+    let lock = desk.home.lock().expect("the lock");
+    assert_eq!(confirm(&lock, &ids, "p_robin", at(4)).expect("a count"), 1);
+    assert_eq!(desk.facts()[0].labels().flag, None);
 }
 
 #[cfg_attr(any(), bloomery("MUNINN-CATALOG-PAGE-001"))]

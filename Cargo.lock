@@ -1499,6 +1499,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "muninn-by-hand",
  "muninn-catalog",
  "muninn-disk",
  "muninn-eval",
@@ -1514,6 +1515,20 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "muninn-by-hand"
+version = "0.1.0"
+dependencies = [
+ "muninn-catalog",
+ "muninn-format",
+ "muninn-index",
+ "muninn-store",
+ "muninn-transcript",
+ "muninn-vocab",
+ "rusqlite",
+ "serde_json",
 ]
 
 [[package]]

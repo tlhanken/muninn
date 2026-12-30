@@ -1,0 +1,23 @@
+schema_version = 1
+group = "LOOK"
+
+[[requirements]]
+id = "MUNINN-CLI-LOOK-001"
+title = "Only what they may see"
+manual = false
+design = "design/look.md"
+ears = { type = "ubiquitous", system = "muninn command", action = "show, list and recall only what the named people may read at the given clearance" }
+
+[[requirements]]
+id = "MUNINN-CLI-LOOK-002"
+title = "Hidden looks missing"
+manual = false
+design = "design/look.md"
+ears = { type = "unwanted_behavior", trigger = "someone asks for something that is hidden from them", system = "muninn command", action = "answer as if it did not exist" }
+
+[[requirements]]
+id = "MUNINN-CLI-LOOK-003"
+title = "Facts can be followed"
+manual = false
+design = "design/look.md"
+ears = { type = "event", trigger = "a person asks for a fact", system = "muninn command", action = "name the messages it rests on" }

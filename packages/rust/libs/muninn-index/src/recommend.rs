@@ -104,6 +104,14 @@ impl Index<'_> {
         work: &Work<'_>,
         now: Timestamp,
     ) -> Result<Found> {
+        let found = self.preview(home, visit, work)?;
+        log(home, visit, &found, Mode::Automatic, now)?;
+        Ok(found)
+    }
+
+    /// The same without a record, for a person who wants to see what an agent
+    /// would be offered.
+    pub fn preview(&self, home: &Locked<'_>, visit: &Visit, work: &Work<'_>) -> Result<Found> {
         let mode = Mode::Automatic;
         let seen: BTreeSet<_> = work.seen.iter().cloned().collect();
         let mut found = self.gather(home, visit, work.question, work.limit, mode, &seen)?;
@@ -131,7 +139,6 @@ impl Index<'_> {
         shown.extend(facts.map(|fact| fact.id.clone()));
         shown.extend(found.entries.iter().map(Hit::place));
         found.recommended = in_turn(rules, shown);
-        log(home, visit, &found, mode, now)?;
         Ok(found)
     }
 

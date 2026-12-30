@@ -1,0 +1,30 @@
+schema_version = 1
+group = "HAND"
+
+[[requirements]]
+id = "MUNINN-CATALOG-HAND-001"
+title = "A correction has evidence"
+manual = false
+design = "design/hand.md"
+ears = { type = "event", trigger = "a person corrects a fact", system = "cataloger", action = "keep their words as an entry and file a confirmed fact that rests on it and on the old evidence" }
+
+[[requirements]]
+id = "MUNINN-CATALOG-HAND-002"
+title = "A correction is as strict"
+manual = false
+design = "design/hand.md"
+ears = { type = "event", trigger = "a person corrects a fact", system = "cataloger", action = "give the new fact at least the privacy level of the old one and its evidence" }
+
+[[requirements]]
+id = "MUNINN-CATALOG-HAND-003"
+title = "Corrections that do not fit"
+manual = false
+design = "design/hand.md"
+ears = { type = "unwanted_behavior", trigger = "the person was not in the space from the start, or someone who joined later would read the correction", system = "cataloger", action = "refuse and save nothing" }
+
+[[requirements]]
+id = "MUNINN-CATALOG-HAND-004"
+title = "Forgotten stays forgotten"
+manual = false
+design = "design/hand.md"
+ears = { type = "unwanted_behavior", trigger = "a conversation with a forgotten fact is cataloged again", system = "cataloger", action = "leave the fact forgotten" }

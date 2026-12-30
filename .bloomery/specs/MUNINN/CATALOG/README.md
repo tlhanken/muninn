@@ -15,3 +15,4 @@ description: |
 - [Change](design/change.md)
 - [Page](design/page.md)
 - [Cost](design/cost.md)
+- [By hand](design/hand.md)

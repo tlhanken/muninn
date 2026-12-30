@@ -109,12 +109,9 @@ impl Index<'_> {
         self.read(home, &query, values)
     }
 
-    pub(crate) fn read(
-        &self,
-        home: &Locked<'_>,
-        query: &str,
-        values: Vec<Value>,
-    ) -> Result<Vec<Hit>> {
+    /// The entries that a query names by space, path, line, episode and
+    /// number. The query has to hold the condition from [`access`].
+    pub fn read(&self, home: &Locked<'_>, query: &str, values: Vec<Value>) -> Result<Vec<Hit>> {
         let mut query = self.connection.prepare(query).map_err(sql)?;
         let rows = query
             .query_map(params_from_iter(values), |row| {

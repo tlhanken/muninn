@@ -136,7 +136,7 @@ impl Index<'_> {
     /// Selects facts that this conversation may see. The table is called
     /// `entry` here, so that the one access rule fits facts too.
     #[expect(clippy::too_many_arguments, reason = "the parts of one query")]
-    pub(crate) fn select(
+    pub fn select(
         &self,
         home: &Locked<'_>,
         visit: &Visit,
@@ -189,15 +189,9 @@ fn fact(row: &Row<'_>) -> rusqlite::Result<(i64, FactHit)> {
         text: row.get(6)?,
         since: row.get(7)?,
         until: row.get(8)?,
-        confidence: *Confidence::ALL
-            .get(usize::from(conf))
-            .unwrap_or(&Confidence::Low),
-        level: *Level::ALL
-            .get(usize::from(level))
-            .unwrap_or(&Level::KeepLocal),
-        trust: *Trust::ALL
-            .get(usize::from(trust))
-            .unwrap_or(&Trust::Untrusted),
+        confidence: Confidence::numbered(conf, Confidence::Low),
+        level: Level::numbered(level, Level::KeepLocal),
+        trust: Trust::numbered(trust, Trust::Untrusted),
         evidence: Vec::new(),
     };
     Ok((row.get(0)?, hit))
