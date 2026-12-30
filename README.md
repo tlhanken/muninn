@@ -143,5 +143,7 @@ The workspace uses [Bloomery](https://github.com/actionable-work/bloomery) and N
     nix develop
     just build
     just check
+    just help
+    just run people
 
 The requirements are in `.bloomery/specs`, and each one names its tests.
