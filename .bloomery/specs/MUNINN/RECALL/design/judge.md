@@ -50,4 +50,5 @@ So it did not pass, and stays out of `v2`. A better judge may do more: this one 
 and tuned to do its best on the practice questions, and still was unsure about many notes on
 the right topic that did not hold the answer. Hosted Jev is the obvious one to try next.
 Its wording may stay, its cut-off has to be chosen again with the practice questions, and the
-same rule applies.
+same rule applies. `scripts/try-jev.sh` does both, and
+sends only made-up words.
