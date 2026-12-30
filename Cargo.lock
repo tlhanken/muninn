@@ -1504,6 +1504,7 @@ dependencies = [
  "muninn-eval",
  "muninn-format",
  "muninn-index",
+ "muninn-judge",
  "muninn-meaning",
  "muninn-model",
  "muninn-qmd",
@@ -1547,6 +1548,7 @@ version = "0.1.0"
 dependencies = [
  "muninn-catalog",
  "muninn-index",
+ "muninn-judge",
  "muninn-meaning",
  "muninn-model",
  "muninn-qmd",
@@ -1582,6 +1584,22 @@ dependencies = [
  "rusqlite",
  "sha2",
  "tempfile",
+]
+
+[[package]]
+name = "muninn-judge"
+version = "0.1.0"
+dependencies = [
+ "muninn-disk",
+ "muninn-index",
+ "muninn-model",
+ "muninn-store",
+ "muninn-transcript",
+ "muninn-vocab",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "ureq",
 ]
 
 [[package]]

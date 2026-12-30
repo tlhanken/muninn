@@ -1,0 +1,23 @@
+[dependencies]
+muninn-disk = { workspace = true }
+muninn-index = { workspace = true }
+muninn-model = { workspace = true }
+muninn-store = { workspace = true }
+muninn-vocab = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+ureq = { workspace = true }
+
+[dev-dependencies]
+muninn-transcript = { workspace = true }
+tempfile = { workspace = true }
+
+[lints]
+workspace = true
+
+[package]
+description = "Leaves out memories that would not help"
+edition.workspace = true
+license.workspace = true
+name = "muninn-judge"
+version.workspace = true

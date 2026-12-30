@@ -24,6 +24,8 @@ pub struct Found {
     /// What else may help with the work, best first. Only offered
     /// automatically, and only to someone who says what the work is.
     pub recommended: Vec<Recommended>,
+    /// Which entry replaced which, as places: the newer one first.
+    pub replaced: Vec<(String, String)>,
 }
 
 impl Index<'_> {
@@ -40,12 +42,28 @@ impl Index<'_> {
         now: Timestamp,
     ) -> Result<Found> {
         let found = self.gather(home, visit, question, limit, mode, &BTreeSet::new())?;
-        log(home, visit, &found, mode, now)?;
+        found.log(home, visit, mode, now)?;
         Ok(found)
     }
 
-    /// Finds what fits the question, except for what was seen already.
-    pub(crate) fn gather(
+    /// What was said right before an entry, as far as this conversation may see.
+    pub fn lead_up(
+        &self,
+        home: &Locked<'_>,
+        visit: &Visit,
+        hit: &Hit,
+        many: u32,
+        mode: Mode,
+    ) -> Result<Vec<Hit>> {
+        let places = (hit.number.saturating_sub(many)..hit.number)
+            .map(|number| format!("{}#m_{number}", hit.episode));
+        places
+            .filter_map(|place| self.entry(home, visit, &place, mode).transpose())
+            .collect()
+    }
+
+    /// Finds what fits and was not seen yet. [`Found::log`] is up to the caller.
+    pub fn gather(
         &self,
         home: &Locked<'_>,
         visit: &Visit,
@@ -77,7 +95,10 @@ impl Index<'_> {
         // What replaced something comes right before it.
         let mut wanted = Vec::new();
         for place in join(&lists).into_iter().take(many) {
-            wanted.extend(self.newer(home, visit, &place, mode)?);
+            for newer in self.newer(home, visit, &place, mode)? {
+                found.replaced.push((newer.clone(), place.clone()));
+                wanted.push(newer);
+            }
             wanted.push(place);
         }
         let mut done = seen.clone();
@@ -154,32 +175,29 @@ impl Index<'_> {
     }
 }
 
-pub(crate) fn log(
-    home: &Locked<'_>,
-    visit: &Visit,
-    found: &Found,
-    mode: Mode,
-    now: Timestamp,
-) -> Result<()> {
-    let mut shown: Vec<_> = found.entries.iter().map(recalled).collect();
-    let mut facts: Vec<_> = found.profile.iter().chain(&found.facts).collect();
-    for recommended in &found.recommended {
-        match &recommended.item {
-            Item::Entry(hit) => shown.push(recalled(hit)),
-            Item::Fact(fact) => facts.push(fact),
+impl Found {
+    /// Records what was shown.
+    pub fn log(&self, home: &Locked<'_>, visit: &Visit, mode: Mode, now: Timestamp) -> Result<()> {
+        let mut shown: Vec<_> = self.entries.iter().map(recalled).collect();
+        let mut facts: Vec<_> = self.profile.iter().chain(&self.facts).collect();
+        for recommended in &self.recommended {
+            match &recommended.item {
+                Item::Entry(hit) => shown.push(recalled(hit)),
+                Item::Fact(fact) => facts.push(fact),
+            }
         }
+        for fact in facts {
+            shown.extend(fact.evidence.iter().filter_map(|place| {
+                let (episode, number) = place.split_once("#m_")?;
+                Some(Recalled {
+                    space: fact.space.clone(),
+                    episode: episode.to_owned(),
+                    number: number.parse().ok()?,
+                    level: fact.level,
+                    trust: fact.trust,
+                })
+            }));
+        }
+        log_recall(home, visit, &shown, mode == Mode::Automatic, now)
     }
-    for fact in facts {
-        shown.extend(fact.evidence.iter().filter_map(|place| {
-            let (episode, number) = place.split_once("#m_")?;
-            Some(Recalled {
-                space: fact.space.clone(),
-                episode: episode.to_owned(),
-                number: number.parse().ok()?,
-                level: fact.level,
-                trust: fact.trust,
-            })
-        }));
-    }
-    log_recall(home, visit, &shown, mode == Mode::Automatic, now)
 }

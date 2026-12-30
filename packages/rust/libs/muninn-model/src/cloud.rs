@@ -9,6 +9,7 @@ use muninn_vocab::Level;
 use serde_json::{Value, json};
 use ureq::Agent;
 
+use crate::settings::{is_here, key};
 use crate::{Ask, Model, Reply, Settings};
 
 const PATIENCE: Duration = Duration::from_secs(180);
@@ -33,12 +34,12 @@ impl Cloud {
             .http_status_as_error(false)
             // The key must not follow a redirect to somewhere else.
             .max_redirects(0);
-        if settings.is_here() {
+        if is_here(&settings.address) {
             config = config.proxy(None);
         }
         Ok(Self {
             clearance: settings.level()?,
-            key: settings.key()?,
+            key: key(settings.key_file.as_deref())?,
             agent: config.build().into(),
             settings,
         })

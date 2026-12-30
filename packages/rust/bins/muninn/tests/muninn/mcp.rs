@@ -1,6 +1,9 @@
 //! What an agent can do with its memory tools, and what it cannot.
 
 use std::fs;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpListener;
+use std::thread;
 
 use muninn_format::{Fact, FactDate, Labels, Page};
 use muninn_vocab::{Confidence, Level, PageType, Trust, Via};
@@ -252,4 +255,60 @@ fn recall_recommends_what_fits_the_work() {
     for answer in &answers[4..] {
         assert_eq!(answer["error"]["code"], -32602, "{answer}");
     }
+}
+
+/// A judge that finds nothing helpful. It answers one request.
+fn stern_judge(household: &Household) -> thread::JoinHandle<()> {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("a port");
+    let address = listener.local_addr().expect("an address");
+    let settings = format!(
+        "address = \"http://{address}/v1/systemone\"\nmodel = \"stern\"\nclearance = \"private\"\n"
+    );
+    let path = household.path("home/registry/judge.toml");
+    fs::write(path, settings).expect("settings");
+    thread::spawn(move || {
+        let (stream, _) = listener.accept().expect("a connection");
+        let mut reader = BufReader::new(stream);
+        let head = reader.by_ref().lines().map_while(Result::ok);
+        let head: Vec<_> = head.take_while(|line| !line.is_empty()).collect();
+        let length = head.iter().find_map(|line| {
+            let line = line.to_lowercase();
+            line.strip_prefix("content-length:")?.trim().parse().ok()
+        });
+        let mut sent = vec![0; length.expect("a length")];
+        reader.read_exact(&mut sent).expect("a body");
+        let body = r#"{"answers": {"1": {"type": "noul", "noul": 0.0}}}"#;
+        let size = body.len();
+        let reply = format!("HTTP/1.1 200 OK\r\nContent-Length: {size}\r\n\r\n{body}");
+        let sent = reader.get_mut().write_all(reply.as_bytes());
+        sent.expect("sent");
+    })
+}
+
+#[cfg_attr(any(), bloomery("MUNINN-RECALL-JUDGE-001"))]
+#[test]
+fn a_judge_only_looks_at_what_is_offered() {
+    let household = Household::new();
+    household.hook(&json!({
+        "op": "save", "session": "earlier", "people": ["p_robin", "a_muninn"],
+        "messages": [{"by": "p_robin", "text": "The kite is red"}],
+    }));
+    let count = |answer: &Value| text(answer)["entries"].as_array().map(Vec::len);
+    let recall = call(1, "recall", json!({"question": "kite"}));
+
+    let judge = stern_judge(&household);
+    assert_eq!(count(&talk(&household, &[recall.clone()])[0]), Some(0));
+    judge.join().expect("the judge");
+
+    let judge = stern_judge(&household);
+    let ready = household.run(&["ready"], "").1;
+    assert!(ready.contains("yes  the judge answers"), "{ready}");
+    judge.join().expect("the judge");
+
+    // Nobody answers any more, so nothing is left out.
+    let search = call(2, "search", json!({"query": "kite"}));
+    let answers = talk(&household, &[recall, search]);
+    assert_eq!(answers.iter().map(count).collect::<Vec<_>>(), [Some(1); 2]);
+    let ready = household.run(&["ready"], "").1;
+    assert!(ready.contains("NO   the judge answers"), "{ready}");
 }

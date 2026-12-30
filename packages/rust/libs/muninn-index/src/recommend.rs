@@ -8,32 +8,16 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use muninn_rank::{content_words, plain};
 use muninn_store::{Locked, Result, Visit};
-use muninn_transcript::Timestamp;
 use rusqlite::params_from_iter;
 use rusqlite::types::Value;
 
 use crate::access::{Table, access};
-use crate::recall::log;
 use crate::{FactHit, Found, Hit, Index, Mode, sql};
 
 /// The most that is recommended at once.
 const MOST: usize = 5;
 /// Folder names that say nothing about the project.
-const VAGUE: &[&str] = &[
-    "app",
-    "build",
-    "code",
-    "dev",
-    "home",
-    "main",
-    "project",
-    "repo",
-    "src",
-    "test",
-    "tmp",
-    "work",
-    "workspace",
-];
+const VAGUE: &str = " app build code dev home main project repo src test tmp work workspace ";
 
 /// What somebody is working on.
 #[derive(Clone, Debug, Default)]
@@ -96,14 +80,9 @@ struct Known {
 
 impl Index<'_> {
     /// What Muninn offers by itself at the start of a turn: what fits the
-    /// question, and what else may help with the work. Records what was shown.
-    pub fn offer(
-        &self,
-        home: &Locked<'_>,
-        visit: &Visit,
-        work: &Work<'_>,
-        now: Timestamp,
-    ) -> Result<Found> {
+    /// question, and what else may help with the work. Record it with
+    /// [`Found::log`] once it is shown.
+    pub fn offer(&self, home: &Locked<'_>, visit: &Visit, work: &Work<'_>) -> Result<Found> {
         let mode = Mode::Automatic;
         let seen: BTreeSet<_> = work.seen.iter().cloned().collect();
         let mut found = self.gather(home, visit, work.question, work.limit, mode, &seen)?;
@@ -131,7 +110,6 @@ impl Index<'_> {
         shown.extend(facts.map(|fact| fact.id.clone()));
         shown.extend(found.entries.iter().map(Hit::place));
         found.recommended = in_turn(rules, shown);
-        log(home, visit, &found, mode, now)?;
         Ok(found)
     }
 
@@ -212,7 +190,11 @@ impl Index<'_> {
         many: usize,
     ) -> Result<Vec<Recommended>> {
         let words = content_words(project);
-        if project.len() < 3 || words.iter().all(|word| VAGUE.contains(&word.as_str())) {
+        if project.len() < 3
+            || words
+                .iter()
+                .all(|word| VAGUE.contains(&format!(" {word} ")))
+        {
             return Ok(Vec::new());
         }
         // The words one after another, as a name is written.

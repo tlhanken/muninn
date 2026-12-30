@@ -11,7 +11,7 @@ use muninn_vocab::Level;
 use serde_json::Value;
 
 pub use cloud::Cloud;
-pub use settings::Settings;
+pub use settings::{Settings, is_here, is_safe, key, level};
 
 /// One question for a model.
 #[derive(Clone, Copy, Debug)]

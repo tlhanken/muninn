@@ -43,43 +43,54 @@ impl Settings {
         if numbers.iter().any(|n| !n.is_finite() || *n < 0.0) {
             return refuse("limits and prices cannot be below zero");
         }
-        if !settings.address.starts_with("https://") && !settings.is_here() {
+        if !is_safe(&settings.address) {
             return refuse("the address should begin with https://");
         }
         Ok(settings)
     }
 
-    /// Whether the model runs on this computer.
-    pub(crate) fn is_here(&self) -> bool {
-        let rest = self.address.strip_prefix("http://").unwrap_or_default();
-        let host = rest.split('/').next().unwrap_or_default();
-        let name = host.rsplit_once(':').map_or(host, |(name, _)| name);
-        ["localhost", "127.0.0.1", "[::1]"].contains(&name)
-    }
-
     pub(crate) fn level(&self) -> Result<Level> {
-        match self.clearance.as_deref() {
-            None => Ok(Level::Open),
-            Some(word) => Level::parse(word).map_or_else(|| refuse("unknown clearance"), Ok),
-        }
+        level(self.clearance.as_deref())
     }
+}
 
-    /// The key. It is never part of an error or a log.
-    pub(crate) fn key(&self) -> Result<Option<String>> {
-        let Some(path) = &self.key_file else {
-            return Ok(None);
-        };
-        if !only_owner(path)? {
-            let message = format!("{} can be read by others: chmod 600 it", path.display());
-            return Err(Error::Refused("KeyNotPrivate", message));
-        }
-        let key = file::read(path)?.trim().to_owned();
-        if key.is_empty() || key.contains(|c: char| c.is_whitespace() || c.is_control()) {
-            let message = format!("{} should hold one key", path.display());
-            return Err(Error::Refused("NoKey", message));
-        }
-        Ok(Some(key))
+/// Whether an address without encryption stays on this computer.
+pub fn is_here(address: &str) -> bool {
+    let rest = address.strip_prefix("http://").unwrap_or_default();
+    let host = rest.split('/').next().unwrap_or_default();
+    let name = host.rsplit_once(':').map_or(host, |(name, _)| name);
+    ["localhost", "127.0.0.1", "[::1]"].contains(&name)
+}
+
+/// Whether nobody on the way can read what is sent to an address.
+pub fn is_safe(address: &str) -> bool {
+    address.starts_with("https://") || is_here(address)
+}
+
+/// The strictest words a model may read, as settings write it. Open if left
+/// out.
+pub fn level(word: Option<&str>) -> Result<Level> {
+    match word {
+        None => Ok(Level::Open),
+        Some(word) => Level::parse(word).map_or_else(|| refuse("unknown clearance"), Ok),
     }
+}
+
+/// Reads a key. It is never part of an error or a log.
+pub fn key(path: Option<&Path>) -> Result<Option<String>> {
+    let Some(path) = path else {
+        return Ok(None);
+    };
+    if !only_owner(path)? {
+        let message = format!("{} can be read by others: chmod 600 it", path.display());
+        return Err(Error::Refused("KeyNotPrivate", message));
+    }
+    let key = file::read(path)?.trim().to_owned();
+    if key.is_empty() || key.contains(|c: char| c.is_whitespace() || c.is_control()) {
+        let message = format!("{} should hold one key", path.display());
+        return Err(Error::Refused("NoKey", message));
+    }
+    Ok(Some(key))
 }
 
 fn refuse<T>(message: &str) -> Result<T> {

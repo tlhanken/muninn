@@ -183,7 +183,7 @@ impl Server {
                     .to_owned(),
             )),
             "search" => {
-                let found = self.find(text("query")?, limit(params), Mode::Search);
+                let found = self.find(text("query")?, limit(params));
                 found.map(|found| hook::found_json(&found))
             }
             "recall" => {
@@ -202,7 +202,8 @@ impl Server {
                     project: project.as_deref(),
                     seen: &seen[seen.len().saturating_sub(SEEN)..],
                 };
-                self.offer(&work).map(|found| hook::offered_json(&found))
+                let found = self.memory.offer(&self.visit, &work);
+                found.map(|found| hook::offered_json(&found))
             }
             "note" => self.note(text("text")?),
             _ => return Err(Fault::new(-32602, format!("there is no tool `{name}`"))),
@@ -220,16 +221,10 @@ impl Server {
         })
     }
 
-    fn find(&self, question: &str, limit: usize, mode: Mode) -> Result<Found, Error> {
+    fn find(&self, question: &str, limit: usize) -> Result<Found, Error> {
         let home = self.memory.home.lock()?;
         let index = self.memory.index(&home)?;
-        index.recall(&home, &self.visit, question, limit, mode, now())
-    }
-
-    fn offer(&self, work: &Work<'_>) -> Result<Found, Error> {
-        let home = self.memory.home.lock()?;
-        let index = self.memory.index(&home)?;
-        index.offer(&home, &self.visit, work, now())
+        index.recall(&home, &self.visit, question, limit, Mode::Search, now())
     }
 
     fn note(&self, text: &str) -> Result<Value, Error> {

@@ -49,7 +49,7 @@ pub struct Hit {
 
 impl Hit {
     /// Where it is, as `EPISODE#m_NUMBER`.
-    pub(crate) fn place(&self) -> String {
+    pub fn place(&self) -> String {
         format!("{}#m_{}", self.episode, self.number)
     }
 }

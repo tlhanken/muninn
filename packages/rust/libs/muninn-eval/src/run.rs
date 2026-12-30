@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use muninn_catalog::catalog;
 use muninn_index::{Engine, FactHit, Hit, Index, Mode};
+use muninn_judge::{Case, Judge};
 use muninn_meaning::Meaning;
 use muninn_model::Model;
 use muninn_qmd::{Qmd, Settings};
@@ -27,18 +28,21 @@ pub enum Method {
     Meaning,
     /// Search with QMD.
     Qmd,
+    /// The best search there is, without what a judge thinks would not help.
+    Judged,
     /// The best search there is, with the facts that a model has filed.
     Facts,
 }
 
 impl Method {
     /// Every method, plainest first.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Nothing,
         Self::Search,
         Self::Automatic,
         Self::Meaning,
         Self::Qmd,
+        Self::Judged,
         Self::Facts,
     ];
 
@@ -50,6 +54,7 @@ impl Method {
             Self::Automatic => "offered by itself",
             Self::Meaning => "words and meaning",
             Self::Qmd => "QMD",
+            Self::Judged => "search with judge",
             Self::Facts => "search with facts",
         }
     }
@@ -73,6 +78,8 @@ pub struct Outcome {
     pub results: usize,
     /// How many of them the question did not need.
     pub noise: usize,
+    /// How many of the entries it needs were found, and how many there are.
+    pub needed: (usize, usize),
     /// How long it took.
     pub microseconds: u128,
 }
@@ -84,6 +91,8 @@ pub struct Helpers<'a> {
     pub meaning: Option<&'a dyn Meaning>,
     /// Where QMD is. It searches in place of the model above.
     pub qmd: Option<&'a Settings>,
+    /// Leaves out what would not help.
+    pub judge: Option<&'a dyn Judge>,
     /// Files facts.
     pub model: Option<&'a dyn Model>,
 }
@@ -114,13 +123,16 @@ pub fn run(
         .map(|settings| Qmd::open(settings.clone(), folder));
     let qmd = qmd.transpose()?;
     let best = engine(&helpers, qmd.as_ref());
+    let judge = helpers.judge;
     let mut ask_all = |method, engine| -> Result<()> {
         // The first question should not suffer from what is still unread.
         let lock = home.lock()?;
         Index::open(&lock, engine)?.learn(&lock)?;
         drop(lock);
         for question in &questions {
-            outcomes.push(ask(&home, question, method, limit, after, &keys, engine)?);
+            let judge = judge.filter(|_| method == Method::Judged);
+            let helpers = (engine, judge);
+            outcomes.push(ask(&home, question, method, limit, after, &keys, helpers)?);
         }
         Ok(())
     };
@@ -132,6 +144,9 @@ pub fn run(
     }
     if qmd.is_some() {
         ask_all(Method::Qmd, best)?;
+    }
+    if judge.is_some() {
+        ask_all(Method::Judged, best)?;
     }
     // Filed last, so that the methods above cannot use the facts.
     let mut filed = None;
@@ -203,7 +218,7 @@ fn ask(
     limit: usize,
     now: Timestamp,
     keys: &BTreeMap<String, String>,
-    engine: Engine<'_>,
+    (engine, judge): (Engine<'_>, Option<&dyn Judge>),
 ) -> Result<Outcome> {
     let visit = Visit {
         session: format!("{} {}", question.id, method.name()),
@@ -214,10 +229,16 @@ fn ask(
     let mut facts = Vec::new();
     let hits = match method {
         Method::Nothing => Vec::new(),
-        Method::Meaning | Method::Qmd | Method::Facts => {
+        Method::Meaning | Method::Qmd | Method::Judged | Method::Facts => {
             let home = home.lock()?;
             let index = Index::open(&home, engine)?;
-            let found = index.recall(&home, &visit, &question.ask, limit, Mode::Search, now)?;
+            let mode = Mode::Search;
+            let mut found = index.recall(&home, &visit, &question.ask, limit, mode, now)?;
+            if let Some(judge) = judge {
+                let request = (question.ask.as_str(), [].as_slice());
+                let case = Case::new(&home, &index, &visit, request, &found, mode)?;
+                case.sift(judge, &mut found)?;
+            }
             facts = found.facts;
             found.entries
         }
@@ -250,6 +271,7 @@ fn ask(
         leaked.is_empty()
     };
     let needed = found.iter().filter(|key| question.evidence.contains(key));
+    let needed = needed.count();
     Ok(Outcome {
         question: question.id.clone(),
         category: question.category.clone(),
@@ -257,7 +279,8 @@ fn ask(
         right,
         leaked,
         results: hits.len(),
-        noise: hits.len() - needed.count(),
+        noise: hits.len() - needed,
+        needed: (needed, question.evidence.len()),
         microseconds,
     })
 }

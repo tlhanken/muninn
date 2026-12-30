@@ -52,6 +52,7 @@ Check and measure
   check FOLDER                         List what is wrong with pages. Changes nothing.
   schema                               Print the JSON Schema that extraction must follow
   eval FOLDER [--limit N] [--gate] [--model FILE] [--meaning FOLDER]
+       [--qmd FILE] [--judge FILE]
                                        Ask the questions in a golden set
 ";
 

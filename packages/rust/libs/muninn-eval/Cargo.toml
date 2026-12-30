@@ -1,6 +1,7 @@
 [dependencies]
 muninn-catalog = { workspace = true }
 muninn-index = { workspace = true }
+muninn-judge = { workspace = true }
 muninn-meaning = { workspace = true }
 muninn-model = { workspace = true }
 muninn-qmd = { workspace = true }

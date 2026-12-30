@@ -1,0 +1,30 @@
+schema_version = 1
+group = "JUDGE"
+
+[[requirements]]
+id = "MUNINN-RECALL-JUDGE-001"
+title = "What does not help is left out"
+manual = false
+design = "design/judge.md"
+ears = { type = "state", state = "a judge is set up", system = "recall", action = "leave out of what it offers by itself every memory that the judge finds too unlikely to help, and record only what is left" }
+
+[[requirements]]
+id = "MUNINN-RECALL-JUDGE-002"
+title = "The judge never adds or hides a change"
+manual = false
+design = "design/judge.md"
+ears = { type = "ubiquitous", system = "recall", action = "only take memories away on a judge's word, and keep what replaced an outdated entry for as long as that entry stays" }
+
+[[requirements]]
+id = "MUNINN-RECALL-JUDGE-003"
+title = "The judge reads only what it may"
+manual = false
+design = "design/judge.md"
+ears = { type = "ubiquitous", system = "recall", action = "send a judge no words above its clearance, and nothing at all when the conversation's clearance is above it" }
+
+[[requirements]]
+id = "MUNINN-RECALL-JUDGE-004"
+title = "A judge that fails costs nothing"
+manual = false
+design = "design/judge.md"
+ears = { type = "unwanted_behavior", trigger = "the judge fails, answers nonsense or takes longer than it may", system = "recall", action = "offer everything that was found, and leave the judge alone for a minute" }

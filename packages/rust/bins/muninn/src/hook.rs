@@ -99,18 +99,17 @@ fn answer(home: &Home, text: &str) -> Result<Value, Error> {
             limit,
             untrusted,
         } => {
-            let mode = if untrusted {
-                Mode::Search
-            } else {
-                Mode::Automatic
-            };
             let visit = visit(session, people, clearance)?;
             // Loading a model takes a moment, so the home is locked after it.
             let memory = Memory::open(home.clone())?;
-            let home = home.lock()?;
-            let index = memory.index(&home)?;
             let limit = limit.unwrap_or(5);
-            let found = index.recall(&home, &visit, &question, limit, mode, now())?;
+            let found = if untrusted {
+                let home = home.lock()?;
+                let index = memory.index(&home)?;
+                index.recall(&home, &visit, &question, limit, Mode::Search, now())?
+            } else {
+                memory.recall(&visit, &question, limit)?
+            };
             let mut answer = offered_json(&found);
             answer["ok"] = json!(true);
             Ok(answer)

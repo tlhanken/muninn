@@ -60,6 +60,12 @@ impl Report {
         (noise * 100).checked_div(results).unwrap_or(0)
     }
 
+    /// How many of the results that the questions need were found.
+    pub fn needed(&self, method: Method) -> (usize, usize) {
+        let outcomes = self.outcomes.iter().filter(|o| o.method == method);
+        outcomes.fold((0, 0), |sum, o| (sum.0 + o.needed.0, sum.1 + o.needed.1))
+    }
+
     /// The time that half and nearly all (95 %) of the questions stay under.
     fn times(&self, method: Method) -> (u128, u128) {
         let outcomes = self.outcomes.iter().filter(|o| o.method == method);
@@ -112,6 +118,11 @@ impl fmt::Display for Report {
         write!(f, "\n| Results not needed |")?;
         for method in self.methods() {
             write!(f, " {} % |", self.noise(method))?;
+        }
+        write!(f, "\n| Needed results found |")?;
+        for method in self.methods() {
+            let (found, all) = self.needed(method);
+            write!(f, " {found} of {all} |")?;
         }
         write!(f, "\n| Time, half and 95 % |")?;
         for method in self.methods() {

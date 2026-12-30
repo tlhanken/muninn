@@ -25,6 +25,7 @@ const VALUES: &[&str] = &[
     "model",
     "meaning",
     "qmd",
+    "judge",
     "again",
 ];
 /// Options that stand alone.

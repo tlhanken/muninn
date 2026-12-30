@@ -3,10 +3,13 @@
 use std::collections::BTreeSet;
 use std::io::{self, Write};
 use std::path::Path;
+use std::time::Instant;
 use std::{env, fs, process};
 
+use muninn_disk::file::read_toml;
 use muninn_eval::{Golden, Helpers};
 use muninn_index::{Index, Mode};
+use muninn_judge::{Jev, Judge};
 use muninn_meaning::{Meaning, MiniLm};
 use muninn_model::Model;
 use muninn_store::{self as store, Error, Home};
@@ -14,6 +17,7 @@ use muninn_store::{self as store, Error, Home};
 use muninn_vocab::Trust;
 
 use crate::args::Args;
+use crate::memory::Memory;
 use crate::{Failure, Streams, USAGE, check, hook, mcp, now, serve};
 
 type Outcome = Result<u8, Failure>;
@@ -295,28 +299,40 @@ fn ready(args: &Args, out: &mut dyn Write) -> Outcome {
     let mark = |ok| if ok { "yes" } else { "NO " };
     writeln!(out, "{}  every entry is whole", mark(sound))?;
     writeln!(out, "{}  a backup holds every entry", mark(backed_up))?;
-    writeln!(
-        out,
-        "?    the disk is encrypted: Muninn cannot tell, so check this yourself"
-    )?;
-    writeln!(
-        out,
-        "?    agents reach private spaces only through Gate: Muninn cannot tell"
-    )?;
+    for unknown in [
+        "?    the disk is encrypted: Muninn cannot tell, so check this yourself",
+        "?    agents reach private spaces only through Gate: Muninn cannot tell",
+    ] {
+        writeln!(out, "{unknown}")?;
+    }
+    if let Some(judge) = Memory::open(home)?.judge() {
+        let start = Instant::now();
+        // Made-up words, so that any judge may read them.
+        let answers = judge.judge(
+            "Notes:\n1. A kite is red.",
+            &["Does note 1 help?".to_owned()],
+        );
+        let told = answers.map_or_else(
+            |error| format!("NO   the judge answers, so nothing is left out: {error}"),
+            |_| format!("yes  the judge answers, in {:.1?}", start.elapsed()),
+        );
+        writeln!(out, "{told}")?;
+    }
     Ok(u8::from(!(sound && backed_up)))
 }
 
 fn eval(args: &Args, folder: &Path, out: &mut dyn Write) -> Outcome {
     let golden = Golden::load(folder)?;
     let scratch = env::temp_dir().join(format!("muninn-eval-{}-{}", process::id(), now().unix()));
-    let model = args.option("model").map(Path::new);
-    let model = model.map(|path| args.model(path)).transpose()?;
-    let meaning = args.option("meaning").map(Path::new);
-    let meaning = meaning.map(MiniLm::open).transpose()?;
-    let qmd = args.option("qmd").map(Path::new);
-    let qmd = qmd.map(muninn_disk::file::read_toml).transpose()?;
+    let file = |name| args.option(name).map(Path::new);
+    let model = file("model").map(|path| args.model(path)).transpose()?;
+    let meaning = file("meaning").map(MiniLm::open).transpose()?;
+    let qmd = file("qmd").map(read_toml).transpose()?;
+    let judge = file("judge").map(read_toml).transpose()?;
+    let judge = judge.map(Jev::new).transpose()?;
     let helpers = Helpers {
         qmd: qmd.as_ref(),
+        judge: judge.as_ref().map(|judge| judge as &dyn Judge),
         meaning: meaning.as_ref().map(|meaning| meaning as &dyn Meaning),
         model: model.as_ref().map(|model| model as &dyn Model),
     };
