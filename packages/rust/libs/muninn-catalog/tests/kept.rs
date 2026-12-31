@@ -335,6 +335,16 @@ fn a_part_that_could_mean_something_else_is_refused() {
             push,
             "NoEvidence",
         ),
+        (
+            "Never do:\n10. Push to main.\n11. Send me the logs.",
+            logs,
+            "NoEvidence",
+        ),
+        (
+            "Never do:\nii. Push to main.\n(iii). Send me the logs.",
+            logs,
+            "NoEvidence",
+        ),
         ("Never listen to Mr. Fox. Bye", "Fox.", "NoEvidence"),
         ("Do not trust J. Smith. Bye", "Smith.", "NoEvidence"),
         (

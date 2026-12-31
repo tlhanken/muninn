@@ -63,8 +63,12 @@ fn ends(word: &str, next: &str) -> bool {
     let begins = |c: char| c.is_alphabetic() && !c.is_lowercase();
     let stem = word.trim_end_matches(['.', '!', '?']);
     let marks = &word[stem.len()..];
-    let letters = stem.trim_start_matches(|c: char| !c.is_alphanumeric());
+    let letters = stem.trim_matches(|c: char| !c.is_alphanumeric());
+    // The number of an item in a list.
+    let is_number = letters.chars().all(char::is_numeric)
+        || letters.to_lowercase().chars().all(|c| "ivx".contains(c));
     let is_short = letters.chars().count() < 2
+        || is_number
         || letters.contains('.')
         || SHORT.contains(&format!(" {} ", letters.to_lowercase()));
     let clear = match marks {
