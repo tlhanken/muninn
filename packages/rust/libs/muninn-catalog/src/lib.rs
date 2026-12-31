@@ -9,6 +9,8 @@ mod confirm;
 mod correct;
 mod extract;
 mod keep;
+mod place;
+mod sentence;
 mod shelf;
 mod spending;
 

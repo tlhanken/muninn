@@ -15,7 +15,6 @@ mod shelf;
 mod tools;
 mod write;
 
-pub use outside::is_outside;
 pub use page::{LONGEST_DESCRIPTION, LONGEST_TEXT, Page, Quote};
 pub use shelf::{ARCHIVED_AFTER, Listed, STALE_AFTER, Shelf, Side, Skill, tidy};
 pub use tools::{Caller, call, described};

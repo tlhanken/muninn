@@ -5,7 +5,7 @@ use muninn_vocab::{Origin, Trust};
 
 /// Whether these words came from a tool or a paste that no person confirmed,
 /// here or in an earlier conversation that this one was shown.
-pub fn is_outside(standing: &Standing, quote: &str) -> bool {
+pub(crate) fn is_outside(standing: &Standing, quote: &str) -> bool {
     let words = one_line(quote);
     let holds = |said: &Said| one_line(&said.entry.text).contains(&words);
     if standing.shown.iter().any(|s| anyones(s) && holds(s)) {

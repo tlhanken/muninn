@@ -2,7 +2,6 @@
 
 use muninn_disk::git;
 use muninn_format::{Fact, FactDate, Labels};
-use muninn_skill::is_outside;
 use muninn_store::{
     Error, Locked, NewEntry, Result, Said, Space, Standing, Visit, end, one_line, save, standing,
 };
@@ -11,7 +10,8 @@ use muninn_vocab::{Confidence, Keep, Origin, PageType, Trust, Via};
 use sha2::{Digest, Sha256};
 
 use crate::correct::entry;
-use crate::extract::Name;
+use crate::extract::{Name, plain};
+use crate::sentence::find;
 use crate::shelf::Shelf;
 
 /// How many letters a kept fact may have.
@@ -22,6 +22,8 @@ pub const LONGEST: usize = 200;
 pub struct Kept {
     /// Its ID.
     pub id: String,
+    /// The words of the person.
+    pub text: String,
     /// An untrusted one waits until a person confirms it.
     pub trust: Trust,
 }
@@ -43,7 +45,7 @@ pub fn keep(
 ) -> Result<Kept> {
     let text = checked(text)?;
     let standing = standing(home, visit)?;
-    let said = evidence(&standing, &text)?;
+    let (said, text) = evidence(&standing, &text)?;
     file(home, said, &text, (Keep::Listed, replaces, agent), now)
 }
 
@@ -78,65 +80,62 @@ pub fn write_down(
 fn checked(text: &str) -> Result<String> {
     let text = one_line(text);
     let odd = text.chars().any(char::is_control);
-    if sentences(&text).is_empty() || text.chars().count() > LONGEST || odd {
+    if plain(&text).is_empty() || text.chars().count() > LONGEST || odd {
         return refuse("InvalidFact", "a kept fact is one line of 1 to 200 letters");
     }
     Ok(text)
 }
 
-/// The last message in which a person said this. What a tool or a paste said
-/// before is not theirs.
-fn evidence<'a>(standing: &'a Standing, text: &str) -> Result<&'a Said> {
-    let wanted = sentences(text);
-    let theirs = |said: &&Said| {
-        let origin = [Origin::Typed, Origin::Imported].contains(&said.entry.origin);
-        origin && said.entry.by.starts_with("p_") && says(&said.entry.text, &wanted)
+/// The last message in which a person said this, and the words as they typed
+/// them. What a tool or a paste said before is not theirs.
+fn evidence<'a>(standing: &'a Standing, text: &str) -> Result<(&'a Said, String)> {
+    let theirs = |said: &'a Said| {
+        let found = find(&said.entry.text, text).filter(|_| is_persons(said));
+        found.map(|words| (said, words))
     };
-    let Some(said) = standing.said.iter().rev().find(theirs) else {
+    let Some((said, words)) = standing.said.iter().rev().find_map(theirs) else {
         let message = "only whole sentences that a person typed in this conversation can be kept. \
                        A person can keep other words with `muninn keep`";
         return refuse("NoEvidence", message);
     };
-    if is_outside(standing, text) {
+    if words.contains(['?', '\u{ff1f}', '\u{37e}', '\u{61f}']) {
+        return refuse("Question", "a question says nothing that could be kept");
+    }
+    if from_outside(standing, &words) {
         return refuse("OnlyOutsideText", "these words came from a tool or a paste");
     }
-    Ok(said)
+    Ok((said, checked(&words)?))
 }
 
-/// Whether a message has these sentences, one after the other. With quotation
-/// marks in it, somebody else's words cannot be told apart, so then only the
-/// whole message counts.
-fn says(message: &str, wanted: &[String]) -> bool {
-    let said = sentences(message);
-    if message.contains([
-        '"', '\u{201c}', '\u{201d}', '\u{201e}', '\u{ab}', '\u{bb}', '`', '>',
-    ]) {
-        return said == wanted;
-    }
-    said.windows(wanted.len()).any(|here| here == wanted)
+fn is_persons(said: &Said) -> bool {
+    let origin = [Origin::Typed, Origin::Imported].contains(&said.entry.origin);
+    origin && said.entry.by.starts_with("p_")
 }
 
-/// Sentences without case and end marks. A new line ends none, because it may
-/// go on with a list.
-fn sentences(text: &str) -> Vec<String> {
-    let mut found = vec![String::new()];
-    for word in text.split_whitespace() {
-        if let Some(last) = found.last_mut() {
-            last.push(' ');
-            last.push_str(word);
-        }
-        if word.ends_with(['.', '!', '?']) {
-            found.push(String::new());
-        }
-    }
-    let bare = |s: String| {
-        let s = s.trim_end_matches(['.', '!', '?']);
-        s.trim().to_lowercase()
+/// Whether a tool or a paste brought these words in before the person used
+/// them. Only letters and digits count, so that no other spelling gets past.
+/// Two episodes do not say which of two messages in one second came first, so
+/// then it counts as before.
+fn from_outside(standing: &Standing, words: &str) -> bool {
+    let words = plain(words);
+    let holds = |said: &&Said| plain(&said.entry.text).contains(&words);
+    let anyones = |said: &&Said| {
+        let origin = [Origin::Tool, Origin::Pasted].contains(&said.entry.origin);
+        origin && said.entry.trust == Trust::Untrusted
     };
-    let found = found.into_iter().map(bare);
-    found
-        .filter(|s| s.chars().any(char::is_alphanumeric))
-        .collect()
+    if standing.shown.iter().filter(anyones).any(|s| holds(&s)) {
+        return true;
+    }
+    let mut said = standing.said.iter();
+    let first = said.position(|s| is_persons(s) && holds(&s));
+    let first = first.and_then(|index| Some((index, standing.said.get(index)?)));
+    let episode = |said: &Said| said.id.split_once('#').map(|(id, _)| id.to_owned());
+    let mut said = standing.said.iter().enumerate();
+    said.any(|(index, s)| {
+        let tied = |f: &Said| s.entry.at == f.entry.at && episode(s) != episode(f);
+        let before = first.is_none_or(|(place, f)| index < place || tied(f));
+        before && anyones(&s) && holds(&s)
+    })
 }
 
 fn file(
@@ -160,13 +159,16 @@ fn file(
         id: Some(person.id),
     };
     let fact = line(said, text, keep, now)?;
-    let trust = fact.labels().trust();
     let mut shelf = Shelf::open(&space)?;
-    let id = shelf.keep(&who, fact, replaces)?;
+    let kept = shelf.keep(&who, fact, replaces)?;
     shelf.write()?;
-    let message = format!("Keep {id}\n\nActor: {actor}");
+    let message = format!("Keep {}\n\nActor: {actor}", kept.id());
     git::commit(space.path(), &message, now.unix())?;
-    Ok(Kept { id, trust })
+    Ok(Kept {
+        id: kept.id().to_owned(),
+        text: kept.statement().to_owned(),
+        trust: kept.labels().trust(),
+    })
 }
 
 fn line(said: &Said, text: &str, keep: Keep, now: Timestamp) -> Result<Fact> {

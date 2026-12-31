@@ -5,11 +5,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use muninn_disk::file;
 use muninn_format::{Fact, FactDate, Labels, Page, RelationLine};
 use muninn_store::{Error, Result, Space};
-use muninn_vocab::{Confidence, Flag, Keep, PageType, Trust, Via};
+use muninn_vocab::{Confidence, Flag, PageType, Trust, Via};
 
 use crate::Problem;
 use crate::compare::{Likeness, Pair, Verdict};
 use crate::extract::{Item, Name, What, confidence, plain};
+use crate::place::place;
 
 /// The most known facts that one new fact is compared with.
 const MOST_COMPARED: usize = 12;
@@ -263,62 +264,18 @@ impl Shelf {
     }
 
     /// Files a kept fact on the page of the person who said it, in the place of
-    /// another if need be, and returns its ID. One that says the same gains
-    /// evidence instead.
-    pub(crate) fn keep(&mut self, who: &Name, new: Fact, replaces: Option<&str>) -> Result<String> {
+    /// another if need be, and returns the one that is there now.
+    pub(crate) fn keep(&mut self, who: &Name, new: Fact, replaces: Option<&str>) -> Result<Fact> {
         let refuse = |why: &str| Error::Refused("Unwritable", why.to_owned());
         let name = self.page_for(who).map_err(refuse)?;
         let page = self.pages.get_mut(&name);
-        let page = page.ok_or_else(|| refuse("the page is gone"))?;
-        let (labels, words) = (new.labels(), plain(new.statement()));
-        let mut same = facts(page).into_iter();
-        let same = same.find(|old| {
-            let of_this = |place| old.labels().ev.contains(place);
-            let undone = old.labels().flag == Some(Flag::Suppressed);
-            is_current(old.labels())
-                && plain(old.statement()) == words
-                && old.labels().trust() == labels.trust()
-                && (!undone || labels.ev.iter().any(of_this))
-        });
-        let kept = match same {
-            Some(old) if old.labels().flag == Some(Flag::Suppressed) => {
-                let message = "a person took this back after it was said".to_owned();
-                return Err(Error::Refused("TakenBack", message));
-            }
-            Some(old) => {
-                let mut merged = old.labels().clone();
-                let more = labels.ev.iter().filter(|p| !merged.ev.contains(p));
-                let more: Vec<_> = more.cloned().collect();
-                merged.ev.extend(more);
-                merged.seen = Some(labels.learned);
-                merged.keep = merged.keep.max(labels.keep);
-                merged.conf = merged.conf.max(labels.conf);
-                merged.written_level = Some(merged.level().max(labels.level()));
-                let merged = Fact::new(old.id(), old.statement(), merged);
-                merged.map_err(|e| refuse(&e.to_string()))?
-            }
-            None => new,
-        };
-        if let Some(id) = replaces.filter(|id| *id != kept.id()) {
-            let mut known = facts(page).into_iter();
-            let old = known.find(|old| old.id() == id && gives_way(old.labels(), kept.labels()));
-            let old = old.ok_or_else(|| {
-                let message = "only a listed fact that no person wrote, pinned or confirmed can \
-                               be replaced"
-                    .to_owned();
-                Error::Refused("NotReplaceable", message)
-            })?;
-            let mut ended = old.labels().clone();
-            ended.until = Some(kept.labels().seen.unwrap_or(kept.labels().learned));
-            ended.replaced_by = Some(kept.id().to_owned());
-            let ended = Fact::new(old.id(), old.statement(), ended);
-            page.remove(old.id());
-            page.add_history(&ended.map_err(|e| refuse(&e.to_string()))?);
-        }
-        page.remove(kept.id());
-        page.add_fact(&kept);
+        let kept = place(
+            page.ok_or_else(|| refuse("the page is gone"))?,
+            new,
+            replaces,
+        )?;
         self.changed.insert(name);
-        Ok(kept.id().to_owned())
+        Ok(kept)
     }
 
     /// Puts back what a kept fact had replaced, because it is taken back.
@@ -397,7 +354,7 @@ impl Shelf {
     }
 }
 
-fn facts(page: &Page) -> Vec<Fact> {
+pub(crate) fn facts(page: &Page) -> Vec<Fact> {
     let facts = page.facts().into_iter();
     facts.filter_map(|f| f.value.ok()).collect()
 }
@@ -430,16 +387,7 @@ fn bring_back(page: &mut Page, ids: &[String]) {
     }
 }
 
-/// Whether an agent may put a new kept fact in the place of this one.
-fn gives_way(old: &Labels, new: &Labels) -> bool {
-    is_current(old)
-        && old.flag != Some(Flag::Suppressed)
-        && old.keep == Some(Keep::Listed)
-        && old.conf != Confidence::Confirmed
-        && old.trust() <= new.trust()
-}
-
-fn is_current(labels: &Labels) -> bool {
+pub(crate) fn is_current(labels: &Labels) -> bool {
     labels.replaced_by.is_none()
 }
 

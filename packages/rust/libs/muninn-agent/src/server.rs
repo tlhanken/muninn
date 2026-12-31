@@ -332,7 +332,7 @@ impl Server {
         let home = self.memory.home.lock()?;
         let kept = muninn_catalog::keep(&home, &self.visit, text, replaces, &self.agent, now())?;
         let waits = kept.trust == Trust::Untrusted;
-        Ok(json!({"id": kept.id, "needs a person to confirm it": waits}))
+        Ok(json!({"id": kept.id, "text": kept.text, "needs a person to confirm it": waits}))
     }
 
     fn used(&self, ids: &[String]) -> Result<Value, Error> {
