@@ -5,6 +5,7 @@
 
 mod error;
 pub mod file;
+pub mod forms;
 pub mod git;
 
 pub use error::{Error, Result};

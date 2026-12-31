@@ -115,3 +115,32 @@ fn a_purge_reaches_old_versions_and_names_what_it_cannot_reach() {
     let error = purge(&household.lock(), "tea", "p_robin", at(5)).expect_err("too short");
     assert_eq!(error.code(), "TooShort");
 }
+
+#[cfg_attr(any(), bloomery("MUNINN-SECRET-PURGE-004"))]
+#[test]
+fn a_purge_finds_every_way_of_writing_it() {
+    let household = Household::new();
+    let talk = visit("chat 1", &["p_robin"]);
+    household.save(&talk, said("p_robin", "hello"), 0);
+    let space = household.spaces().remove(0);
+    let secret = "blue \"kestrel\" \\42\nmoss  fern";
+    let page = space.path().join("notes.md");
+    let forms = [
+        "title: \"blue \\\"kestrel\\\" \\\\42 moss fern\"",
+        "because: blue \"kestrel\" \\42 moss fern.",
+        "> blue \"kestrel\" \\42\n> moss  fern",
+        "blue kestrel stays",
+    ];
+    fs::write(&page, forms.join("\n")).expect("a file");
+    let named = space.path().join("blue-kestrel-42-moss-fern.md");
+    fs::write(&named, "a page").expect("a file");
+    end(&household.lock(), &talk, at(1)).expect("ended");
+    let purged = purge(&household.lock(), secret, "p_robin", at(4)).expect("purged");
+    let text = fs::read_to_string(&page).expect("a file");
+    let kept = "title: \"[purged]\"\nbecause: [purged].\n> [purged]\nblue kestrel stays";
+    assert_eq!(text, kept);
+    assert_eq!(
+        purged.unreachable,
+        [format!("the name of {}", named.display())]
+    );
+}

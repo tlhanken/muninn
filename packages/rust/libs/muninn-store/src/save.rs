@@ -52,6 +52,28 @@ pub struct Saved {
 
 /// Saves messages in the order given. When this returns, they are on disk.
 pub fn save(home: &Locked<'_>, visit: &Visit, new: Vec<NewEntry>, now: Timestamp) -> Result<Saved> {
+    save_as(home, visit, new, false, now)
+}
+
+/// Saves messages like [`save`], when nobody vouches for who said what. An
+/// agent may have written any of them, so all of them may repeat what it was
+/// shown.
+pub fn save_claimed(
+    home: &Locked<'_>,
+    visit: &Visit,
+    new: Vec<NewEntry>,
+    now: Timestamp,
+) -> Result<Saved> {
+    save_as(home, visit, new, true, now)
+}
+
+fn save_as(
+    home: &Locked<'_>,
+    visit: &Visit,
+    new: Vec<NewEntry>,
+    claimed: bool,
+    now: Timestamp,
+) -> Result<Saved> {
     visit.validate(home)?;
     for entry in &new {
         check_speaker(visit, entry)?;
@@ -63,6 +85,7 @@ pub fn save(home: &Locked<'_>, visit: &Visit, new: Vec<NewEntry>, now: Timestamp
         now,
         level: past.level(),
         audience: past.audience(home, &visit.people)?,
+        claimed,
         past,
         saved: Saved::default(),
     };
@@ -225,6 +248,8 @@ struct Writer<'a> {
     level: Option<Level>,
     /// Those present who may know everything the agent has been shown.
     audience: BTreeSet<String>,
+    /// Nobody vouches for who said what.
+    claimed: bool,
     saved: Saved,
 }
 
@@ -253,10 +278,12 @@ impl Writer<'_> {
                 (false, _) => Origin::Typed,
             });
         let own = new.level.unwrap_or(Level::Private);
-        let (audience, level) = if agent && origin != Origin::Imported {
+        let (audience, level) = if self.claimed || (agent && origin != Origin::Imported) {
             // Whatever an agent writes may repeat anything it has seen.
             let mut audience = self.audience.clone();
-            audience.insert(new.by.clone());
+            if agent {
+                audience.insert(new.by.clone());
+            }
             (audience, self.level.map_or(own, |seen| seen.max(own)))
         } else {
             (self.visit.people.clone(), own)

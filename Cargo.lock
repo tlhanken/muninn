@@ -1704,6 +1704,7 @@ dependencies = [
  "muninn-store",
  "muninn-transcript",
  "muninn-vocab",
+ "sha2",
  "tempfile",
 ]
 

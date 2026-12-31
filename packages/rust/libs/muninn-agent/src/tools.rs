@@ -65,7 +65,8 @@ fn memory_tools() -> Value {
             "name": "remind",
             "description": "Save a reminder that the person asked for. It comes up in a later \
     conversation once it is due, or when one of its topics comes up. With both it waits for both. \
-    because is a quote, word for word, of what was said here that asks for it.",
+    because is a quote, word for word, of what was said here that asks for it. Take text from \
+    the same message, word for word, or it waits until the person confirms it.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
