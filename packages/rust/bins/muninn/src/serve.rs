@@ -21,14 +21,13 @@ use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper::{Method, Request, Response, StatusCode};
 use hyper_util::rt::TokioIo;
+use muninn_agent::{self as mcp, Fault, Memory, reply};
 use muninn_store::{Error, settle};
 use serde_json::Value;
 use tokio::net::{UnixListener, UnixStream};
 use tokio::task::spawn_blocking;
 
 use crate::args::Args;
-use crate::mcp::{self, Fault, reply};
-use crate::memory::Memory;
 use crate::{Failure, Streams, gate, now};
 
 const PATH: &str = "/mcp";
@@ -66,7 +65,12 @@ pub(crate) fn run(args: &Args, streams: &mut Streams<'_>) -> Result<u8, Failure>
                 },
                 _ = timer.tick() => {
                     let home = memory.home.clone();
-                    let settled = spawn_blocking(move || settle(&home.lock()?, now())).await;
+                    let settled = spawn_blocking(move || {
+                        let home = home.lock()?;
+                        settle(&home, now())?;
+                        muninn_skill::tidy(&home, now())
+                    })
+                    .await;
                     if let Ok(Err(error)) = settled {
                         writeln!(streams.err, "{error}")?;
                     }

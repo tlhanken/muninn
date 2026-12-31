@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 use crate::common::Household;
 
-struct Gate {
+pub struct Gate {
     household: Arc<Household>,
     socket: PathBuf,
 }
@@ -22,7 +22,7 @@ struct Gate {
 impl Gate {
     /// Starts a server that listens to the user who runs the tests, or to the
     /// next one.
-    fn new(stranger: bool) -> Self {
+    pub fn new(stranger: bool) -> Self {
         let household = Arc::new(Household::new());
         let me = household.folder.path().metadata().expect("a folder").uid();
         let user = (me + u32::from(stranger)).to_string();
@@ -69,7 +69,7 @@ impl Gate {
     }
 
     /// Calls a tool the way a current client does.
-    fn call(&self, caller: &Value, tool: &str, arguments: Value) -> (bool, Value) {
+    pub fn call(&self, caller: &Value, tool: &str, arguments: Value) -> (bool, Value) {
         let (headers, body) = request(tool, &arguments);
         let caller = encode(caller);
         let mut headers: Vec<_> = headers.iter().map(|(n, v)| (*n, v.as_str())).collect();
@@ -92,7 +92,7 @@ fn encode(caller: &Value) -> String {
     BASE64_URL_SAFE_NO_PAD.encode(caller.to_string())
 }
 
-fn caller(instance: &str, people: &[&str], clearance: &str) -> Value {
+pub fn caller(instance: &str, people: &[&str], clearance: &str) -> Value {
     json!({"version": 1, "instance": instance, "agent": "muninn", "people": people,
         "clearance": clearance})
 }

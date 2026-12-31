@@ -4,16 +4,13 @@ mod args;
 mod commands;
 mod gate;
 mod hook;
-mod mcp;
-mod memory;
 mod serve;
 
 use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
 
+use muninn_agent::now;
 use muninn_store::Error;
-use muninn_transcript::Timestamp;
 
 use args::Args;
 
@@ -56,11 +53,24 @@ Change. --by is taken at its word.
   forget ID... --by ID                 No longer find or offer these facts
   purge --by ID                        Remove a leaked secret, read from standard input
 
+Skills. --people and --by work as above.
+  skills --people ID,ID [--clearance LEVEL]
+                                       List what agents can do, and how often they did
+  skill show NAME --people ID,ID [--clearance LEVEL]
+                                       What a skill says, and where each version came from.
+                                       Also: skill undo NAME VERSION, to take a version back,
+                                       skill restore NAME, to bring back a skill put away,
+                                       skill keep NAME, to keep one that is not used, and
+                                       skill add NAME.md or NAME/SKILL.md [--level LEVEL], to
+                                       add your own. These four need --by ID.
+  tidy                                 Put away skills nobody used for 30 days
+
 Agents and models
   catalog [--limit N] [--model FILE] [--again EPISODE]
                                        File facts from closed conversations with a model
-  mcp --people ID,ID --as ID [--clearance LEVEL] [--session NAME]
-                                       Serve one agent over standard input and output
+  mcp --people ID,ID --as ID [--clearance LEVEL] [--session NAME] [--vouch]
+                                       Serve one agent over standard input and output. With
+                                       --vouch it is believed about what a person typed
   serve --socket PATH --gate-user USER Serve every agent that comes through Gate
   hook                                 Answer one JSON request from a trusted program
 
@@ -143,10 +153,4 @@ pub fn run(args: &[String], home: Option<PathBuf>, streams: &mut Streams<'_>) ->
             Ok(2)
         }
     }
-}
-
-fn now() -> Timestamp {
-    let seconds = SystemTime::now().duration_since(UNIX_EPOCH);
-    let seconds = seconds.unwrap_or_default().as_secs();
-    Timestamp::from_unix(i64::try_from(seconds).unwrap_or(i64::MAX))
 }

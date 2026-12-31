@@ -26,5 +26,6 @@ pub use muninn_disk::{Error, Result};
 pub use purge::{Purged, purge};
 pub use recall::{Recalled, log_recall};
 pub use save::{EPISODE_GAP, NewEntry, Saved, confirm, end, save, settle};
-pub use session::Visit;
+pub use secret::scrub;
+pub use session::{Said, Standing, Visit, standing};
 pub use space::{Member, Space};

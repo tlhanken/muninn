@@ -1,0 +1,23 @@
+schema_version = 1
+group = "PAGE"
+
+[[requirements]]
+id = "MUNINN-SKILL-PAGE-001"
+title = "A skill is a plain page"
+manual = false
+design = "design/skills.md"
+ears = { type = "ubiquitous", system = "skill shelf", action = "keep every version of a skill as a page whose text is exactly what its writer sent" }
+
+[[requirements]]
+id = "MUNINN-SKILL-PAGE-002"
+title = "Skills written by hand are skills"
+manual = false
+design = "design/skills.md"
+ears = { type = "event", trigger = "a person puts a page with a description and a text in a skill's folder", system = "skill shelf", action = "offer it as their skill" }
+
+[[requirements]]
+id = "MUNINN-SKILL-PAGE-003"
+title = "Names and sizes have limits"
+manual = false
+design = "design/skills.md"
+ears = { type = "unwanted_behavior", trigger = "a skill has a name, description or text that is empty, too long or of the wrong kind", system = "skill shelf", action = "refuse it" }

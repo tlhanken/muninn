@@ -1,6 +1,7 @@
 [workspace]
 members = [
   "packages/rust/bins/muninn",
+  "packages/rust/libs/muninn-agent",
   "packages/rust/libs/muninn-by-hand",
   "packages/rust/libs/muninn-catalog",
   "packages/rust/libs/muninn-disk",
@@ -11,6 +12,7 @@ members = [
   "packages/rust/libs/muninn-model",
   "packages/rust/libs/muninn-qmd",
   "packages/rust/libs/muninn-rank",
+  "packages/rust/libs/muninn-skill",
   "packages/rust/libs/muninn-store",
   "packages/rust/libs/muninn-transcript",
   "packages/rust/libs/muninn-vocab",
@@ -29,6 +31,7 @@ hyper = { default-features = false, features = [
   "server",
 ], version = "1" }
 hyper-util = { default-features = false, features = ["tokio"], version = "0.1" }
+muninn-agent = { default-features = false, path = "packages/rust/libs/muninn-agent" }
 muninn-by-hand = { default-features = false, path = "packages/rust/libs/muninn-by-hand" }
 muninn-catalog = { default-features = false, path = "packages/rust/libs/muninn-catalog" }
 muninn-disk = { default-features = false, path = "packages/rust/libs/muninn-disk" }
@@ -39,6 +42,7 @@ muninn-meaning = { default-features = false, path = "packages/rust/libs/muninn-m
 muninn-model = { default-features = false, path = "packages/rust/libs/muninn-model" }
 muninn-qmd = { default-features = false, path = "packages/rust/libs/muninn-qmd" }
 muninn-rank = { default-features = false, path = "packages/rust/libs/muninn-rank" }
+muninn-skill = { default-features = false, path = "packages/rust/libs/muninn-skill" }
 muninn-store = { default-features = false, path = "packages/rust/libs/muninn-store" }
 muninn-transcript = { default-features = false, path = "packages/rust/libs/muninn-transcript" }
 muninn-vocab = { default-features = false, path = "packages/rust/libs/muninn-vocab" }

@@ -74,7 +74,18 @@ fn current_clients_need_no_handshake() {
     assert_eq!(answers[0]["result"]["resultType"], "complete");
     let tools = answers[1]["result"]["tools"].as_array().expect("tools");
     let names: Vec<_> = tools.iter().map(|tool| &tool["name"]).collect();
-    assert_eq!(names, ["note", "recall", "search"]);
+    let all = [
+        "list_skills",
+        "note",
+        "open_skill",
+        "recall",
+        "report_skill",
+        "save_messages",
+        "search",
+        "undo_skill",
+        "write_skill",
+    ];
+    assert_eq!(names, all);
     assert_eq!(answers[1]["result"]["cacheScope"], "public");
     assert_eq!(answers[2]["error"]["code"], -32022);
     assert_eq!(answers[2]["error"]["data"]["requested"], "1900-01-01");

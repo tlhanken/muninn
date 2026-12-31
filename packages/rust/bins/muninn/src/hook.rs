@@ -6,6 +6,7 @@
 
 use std::collections::BTreeSet;
 
+use muninn_agent::Memory;
 use muninn_by_hand::offered_json;
 use muninn_index::Mode;
 use muninn_store::{Error, Home, NewEntry, Visit, end, save};
@@ -15,7 +16,6 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::args::Args;
-use crate::memory::Memory;
 use crate::{Failure, Streams, now};
 
 #[derive(Deserialize)]

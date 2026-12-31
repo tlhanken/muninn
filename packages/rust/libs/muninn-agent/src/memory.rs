@@ -16,9 +16,11 @@ struct Settings {
     folder: PathBuf,
 }
 
-#[derive(Clone)]
-pub(crate) struct Memory {
-    pub(crate) home: Home,
+/// A home and its search.
+#[derive(Clone, Debug)]
+pub struct Memory {
+    /// The home.
+    pub home: Home,
     meaning: Option<Arc<MiniLm>>,
     qmd: Option<Arc<Qmd>>,
 }
@@ -27,7 +29,7 @@ impl Memory {
     /// Starts QMD if `registry/qmd.toml` says where it is, or else loads the
     /// model that `registry/meaning.toml` names. Without either, only words
     /// are searched.
-    pub(crate) fn open(home: Home) -> Result<Self, Error> {
+    pub fn open(home: Home) -> Result<Self, Error> {
         let path = home.root().join("registry/qmd.toml");
         if path.exists() {
             let folder = home.root().join(muninn_qmd::FOLDER);
@@ -51,7 +53,8 @@ impl Memory {
         })
     }
 
-    pub(crate) fn index(&self, home: &Locked<'_>) -> Result<Index<'_>, Error> {
+    /// The index, brought up to date with the files.
+    pub fn index(&self, home: &Locked<'_>) -> Result<Index<'_>, Error> {
         let engine = match (self.qmd.as_deref(), self.meaning.as_deref()) {
             (Some(qmd), _) => Engine::Qmd(qmd),
             (None, Some(meaning)) => Engine::Meaning(meaning),

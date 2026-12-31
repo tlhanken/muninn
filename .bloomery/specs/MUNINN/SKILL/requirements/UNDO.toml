@@ -1,0 +1,23 @@
+schema_version = 1
+group = "UNDO"
+
+[[requirements]]
+id = "MUNINN-SKILL-UNDO-001"
+title = "A change can be taken back"
+manual = false
+design = "design/learning.md"
+ears = { type = "event", trigger = "the version in use is undone", system = "skill shelf", action = "put the version before it in use, or put the skill away when there is none" }
+
+[[requirements]]
+id = "MUNINN-SKILL-UNDO-002"
+title = "What was undone is not learned again"
+manual = false
+design = "design/learning.md"
+ears = { type = "unwanted_behavior", trigger = "an agent writes a skill under a name that was undone", system = "skill shelf", action = "refuse it until a person restores the skill" }
+
+[[requirements]]
+id = "MUNINN-SKILL-UNDO-003"
+title = "Version numbers are never used again"
+manual = false
+design = "design/learning.md"
+ears = { type = "ubiquitous", system = "skill shelf", action = "give each version a new number, also after an undo" }

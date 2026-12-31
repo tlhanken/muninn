@@ -1,0 +1,58 @@
+schema_version = 1
+group = "LEARN"
+
+[[requirements]]
+id = "MUNINN-SKILL-LEARN-001"
+title = "Learned skills are used at once"
+manual = false
+design = "design/learning.md"
+ears = { type = "event", trigger = "an agent writes a skill with good evidence", system = "skill shelf", action = "put it in use and keep the quotes and where they were said" }
+
+[[requirements]]
+id = "MUNINN-SKILL-LEARN-002"
+title = "Every quote was said"
+manual = false
+design = "design/learning.md"
+ears = { type = "unwanted_behavior", trigger = "a quote is not in a message of the conversation", system = "skill shelf", action = "refuse the skill" }
+
+[[requirements]]
+id = "MUNINN-SKILL-LEARN-003"
+title = "Outside text is not enough"
+manual = false
+design = "design/learning.md"
+ears = { type = "unwanted_behavior", trigger = "every quote was first said by a tool or in a paste", system = "skill shelf", action = "refuse the skill" }
+
+[[requirements]]
+id = "MUNINN-SKILL-LEARN-004"
+title = "A change starts from the version in use"
+manual = false
+design = "design/learning.md"
+ears = { type = "unwanted_behavior", trigger = "a change is based on another version than the one in use", system = "skill shelf", action = "refuse the change" }
+
+[[requirements]]
+id = "MUNINN-SKILL-LEARN-005"
+title = "The same request twice changes nothing"
+manual = false
+design = "design/learning.md"
+ears = { type = "event", trigger = "a request comes with a key that was used before for the skill", system = "skill shelf", action = "return the version it made then" }
+
+[[requirements]]
+id = "MUNINN-SKILL-LEARN-006"
+title = "People keep the last word"
+manual = false
+design = "design/learning.md"
+ears = { type = "unwanted_behavior", trigger = "an agent changes a skill that a person wrote or changed by hand", system = "skill shelf", action = "refuse the change" }
+
+[[requirements]]
+id = "MUNINN-SKILL-LEARN-007"
+title = "Skills are as private as what taught them"
+manual = false
+design = "design/learning.md"
+ears = { type = "ubiquitous", system = "skill shelf", action = "give a skill the strictest level and the smallest audience of its conversation" }
+
+[[requirements]]
+id = "MUNINN-SKILL-LEARN-008"
+title = "A skill nobody could load is refused"
+manual = false
+design = "design/learning.md"
+ears = { type = "unwanted_behavior", trigger = "the model may not read the level that a skill would get", system = "skill shelf", action = "refuse the skill" }

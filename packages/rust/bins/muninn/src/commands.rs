@@ -6,7 +6,8 @@ use std::io;
 use std::path::Path;
 use std::{env, fs, process};
 
-use muninn_by_hand::{Reader, Told};
+use muninn_agent::{Server, Stopped};
+use muninn_by_hand::{Reader, Skills, Told};
 use muninn_eval::{Golden, Helpers};
 use muninn_index::Index;
 use muninn_meaning::{Meaning, MiniLm};
@@ -17,7 +18,7 @@ use muninn_vocab::{Level, Origin};
 use serde_json::json;
 
 use crate::args::Args;
-use crate::{Failure, Streams, USAGE, hook, mcp, now, serve};
+use crate::{Failure, Streams, USAGE, hook, now, serve};
 
 type Outcome = Result<Told, Failure>;
 
@@ -85,7 +86,7 @@ type Found = Result<Option<Told>, Failure>;
 /// Commands that go on until their caller has gone, or speak JSON anyway.
 fn talk(args: &Args, words: &[&str], streams: &mut Streams<'_>) -> Result<Option<u8>, Failure> {
     let command = match words {
-        ["mcp"] => mcp::serve,
+        ["mcp"] => agent,
         ["serve"] => serve::run,
         ["hook"] => hook::run,
         _ => return Ok(None),
@@ -97,6 +98,26 @@ fn talk(args: &Args, words: &[&str], streams: &mut Streams<'_>) -> Result<Option
         )));
     }
     command(args, streams).map(Some)
+}
+
+fn agent(args: &Args, streams: &mut Streams<'_>) -> Result<u8, Failure> {
+    let agent = args.require("as")?.to_owned();
+    let visit = args.visit(format!("mcp {} {}", process::id(), now()))?;
+    if !agent.starts_with("a_") || !visit.people.contains(&agent) {
+        let message = "--as should be an agent that is also in --people";
+        return Err(Failure::Usage(message.to_owned()));
+    }
+    let server = Server {
+        memory: args.memory()?,
+        visit,
+        agent,
+        vouched: args.has("vouch"),
+    };
+    match server.talk(streams.input, streams.out) {
+        Ok(()) => Ok(0),
+        Err(Stopped::Gone(error)) => Err(error.into()),
+        Err(Stopped::Store(error)) => Err(error.into()),
+    }
 }
 
 fn set_up(args: &Args, words: &[&str]) -> Found {
@@ -126,9 +147,37 @@ fn look(args: &Args, words: &[&str]) -> Found {
         ["people"] => muninn_by_hand::people(&args.home()?)?,
         ["spaces"] => muninn_by_hand::spaces(&args.home()?)?,
         ["search" | "recall" | "show", _] | ["conversations" | "pages"] => read(args, words)?,
+        ["skills"] | ["skill", ..] => skill(args, words)?,
         _ => return Ok(None),
     };
     Ok(Some(told))
+}
+
+fn skill(args: &Args, words: &[&str]) -> Outcome {
+    let visit = args.visit("command line".to_owned())?;
+    let home = args.home()?;
+    let home = home.lock()?;
+    let skills = Skills::new(&home, &visit, now());
+    let by = || args.require("by");
+    let number = |text: &str| {
+        let wrong = |_| Failure::Usage(format!("`{text}` is not a version"));
+        text.parse().map_err(wrong)
+    };
+    Ok(match words {
+        ["skills"] => skills.list()?,
+        ["skill", "show", name] => skills.show(name)?,
+        ["skill", "add", file] => {
+            let level = args.word("level", Level::parse, "open, private or keep-local")?;
+            skills.add(Path::new(file), level, by()?)?
+        }
+        ["skill", "undo", name, version] => skills.undo(name, number(version)?, by()?)?,
+        ["skill", "keep", name] => skills.keep(name, by()?)?,
+        ["skill", "restore", name] => skills.restore(name, by()?)?,
+        _ => {
+            let message = "a skill can be shown, added, undone, kept or restored";
+            return Err(Failure::Usage(message.to_owned()));
+        }
+    })
 }
 
 /// Commands whose answer depends on who will see it.
@@ -215,6 +264,7 @@ fn look_after(args: &Args, words: &[&str]) -> Found {
                 json!({"closed": count}),
             )
         }
+        ["tidy"] => muninn_by_hand::tidy(&args.home()?.lock()?, now())?,
         ["backup", folder] => backup(args, Path::new(folder))?,
         ["restore", backup, folder] => {
             store::restore(Path::new(backup), Path::new(folder))?;

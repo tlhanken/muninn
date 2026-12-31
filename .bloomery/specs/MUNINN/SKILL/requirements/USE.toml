@@ -1,0 +1,37 @@
+schema_version = 1
+group = "USE"
+
+[[requirements]]
+id = "MUNINN-SKILL-USE-001"
+title = "Use is counted in a plain file"
+manual = false
+design = "design/using.md"
+ears = { type = "event", trigger = "an agent follows a skill or says how it went", system = "skill shelf", action = "add a line to the log in the folder of the skill" }
+
+[[requirements]]
+id = "MUNINN-SKILL-USE-002"
+title = "What fits comes first"
+manual = false
+design = "design/using.md"
+ears = { type = "event", trigger = "skills are listed for a task", system = "skill shelf", action = "put those that share words with it first and stale ones after fresh ones" }
+
+[[requirements]]
+id = "MUNINN-SKILL-USE-003"
+title = "Unused skills are put away, never deleted"
+manual = false
+design = "design/using.md"
+ears = { type = "event", trigger = "nobody used a skill that an agent made for 30 days", system = "skill shelf", action = "take it out of use and keep all of its files" }
+
+[[requirements]]
+id = "MUNINN-SKILL-USE-004"
+title = "What people wrote or kept stays"
+manual = false
+design = "design/using.md"
+ears = { type = "ubiquitous", system = "skill shelf", action = "never put away a skill that a person wrote or wants to keep" }
+
+[[requirements]]
+id = "MUNINN-SKILL-USE-005"
+title = "Skills follow the rules for memories"
+manual = false
+design = "design/using.md"
+ears = { type = "ubiquitous", system = "skill shelf", action = "show a skill only to people who could know it when it was made and to models that may read its level" }

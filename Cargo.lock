@@ -1499,6 +1499,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "muninn-agent",
  "muninn-by-hand",
  "muninn-catalog",
  "muninn-disk",
@@ -1507,7 +1508,7 @@ dependencies = [
  "muninn-index",
  "muninn-meaning",
  "muninn-model",
- "muninn-qmd",
+ "muninn-skill",
  "muninn-store",
  "muninn-transcript",
  "muninn-vocab",
@@ -1518,12 +1519,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "muninn-agent"
+version = "0.1.0"
+dependencies = [
+ "muninn-by-hand",
+ "muninn-disk",
+ "muninn-index",
+ "muninn-meaning",
+ "muninn-qmd",
+ "muninn-skill",
+ "muninn-store",
+ "muninn-transcript",
+ "muninn-vocab",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "muninn-by-hand"
 version = "0.1.0"
 dependencies = [
  "muninn-catalog",
  "muninn-format",
  "muninn-index",
+ "muninn-skill",
  "muninn-store",
  "muninn-transcript",
  "muninn-vocab",
@@ -1637,6 +1656,21 @@ dependencies = [
 [[package]]
 name = "muninn-rank"
 version = "0.1.0"
+
+[[package]]
+name = "muninn-skill"
+version = "0.1.0"
+dependencies = [
+ "muninn-disk",
+ "muninn-format",
+ "muninn-rank",
+ "muninn-store",
+ "muninn-transcript",
+ "muninn-vocab",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
 
 [[package]]
 name = "muninn-store"

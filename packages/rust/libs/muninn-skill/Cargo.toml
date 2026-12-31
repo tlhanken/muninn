@@ -1,0 +1,22 @@
+[dependencies]
+muninn-disk = { workspace = true }
+muninn-format = { workspace = true }
+muninn-rank = { workspace = true }
+muninn-store = { workspace = true }
+muninn-transcript = { workspace = true }
+muninn-vocab = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
+[lints]
+workspace = true
+
+[package]
+description = "Skills that agents learn, kept as plain pages"
+edition.workspace = true
+license.workspace = true
+name = "muninn-skill"
+version.workspace = true

@@ -7,3 +7,4 @@ mod common;
 mod hook;
 mod mcp;
 mod serve;
+mod skills;

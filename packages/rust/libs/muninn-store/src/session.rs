@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 
-use muninn_transcript::Transcript;
+use muninn_transcript::{Entry, Transcript};
 use muninn_vocab::Level;
 use sha2::{Digest, Sha256};
 
@@ -48,6 +48,48 @@ impl Visit {
 pub(crate) fn short_hash(text: &str) -> String {
     let digest = Sha256::digest(text.as_bytes());
     digest.iter().take(4).map(|b| format!("{b:02x}")).collect()
+}
+
+/// Something that was said in the conversation.
+#[derive(Clone, Debug)]
+pub struct Said {
+    /// Where it is, as `EPISODE#m_NUMBER`.
+    pub id: String,
+    /// What was said, by whom.
+    pub entry: Entry,
+}
+
+/// What an agent knows by now in a conversation.
+#[derive(Clone, Debug)]
+pub struct Standing {
+    /// Those present who may know everything it was shown.
+    pub audience: BTreeSet<String>,
+    /// The strictest level it was shown.
+    pub level: Option<Level>,
+    /// What was said, oldest first. Damaged entries are left out.
+    pub said: Vec<Said>,
+}
+
+/// Reads what was said and shown in a conversation so far.
+pub fn standing(home: &crate::Locked<'_>, visit: &Visit) -> Result<Standing> {
+    visit.validate(home)?;
+    let past = Past::read(home, visit)?;
+    let mut said = Vec::new();
+    for episode in &past.episodes {
+        let id = episode.transcript.page.field("id").unwrap_or_default();
+        for read in episode.transcript.entries.iter().filter(|r| r.intact) {
+            said.push(Said {
+                id: format!("{id}#m_{}", read.entry.number),
+                entry: read.entry.clone(),
+            });
+        }
+    }
+    said.sort_by_key(|said| (said.entry.at, said.entry.number));
+    Ok(Standing {
+        audience: past.audience(home, &visit.people)?,
+        level: past.level(),
+        said,
+    })
 }
 
 /// An episode of the conversation, in whichever space it was written.

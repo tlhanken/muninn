@@ -6,14 +6,14 @@ id = "MUNINN-MCP-TOOLS-001"
 title = "Agents cannot pose as people"
 manual = false
 design = "design/tools.md"
-ears = { type = "ubiquitous", system = "agent server", action = "mark whatever an agent saves as untrusted words of that agent" }
+ears = { type = "ubiquitous", system = "agent server", action = "trust nothing an agent saves, unless whoever started the server vouches for it" }
 
 [[requirements]]
 id = "MUNINN-MCP-TOOLS-002"
-title = "Agents have three tools"
+title = "Agents cannot confirm, purge or change who they are"
 manual = false
 design = "design/tools.md"
-ears = { type = "ubiquitous", system = "agent server", action = "offer only searching, recalling and noting" }
+ears = { type = "ubiquitous", system = "agent server", action = "offer only tools for searching, recalling, noting, saving the conversation and using skills" }
 
 [[requirements]]
 id = "MUNINN-MCP-TOOLS-003"
@@ -28,3 +28,17 @@ title = "Recall takes the work into account"
 manual = false
 design = "design/tools.md"
 ears = { type = "event", trigger = "a program tells recall about earlier requests, the project or what was seen", system = "agent server", action = "add recommendations that name their kind and reason, and refuse arguments of the wrong type" }
+
+[[requirements]]
+id = "MUNINN-MCP-TOOLS-005"
+title = "A vouched program saves typed words"
+manual = false
+design = "design/tools.md"
+ears = { type = "state", state = "the server was started with a promise that its client is truthful", system = "agent server", action = "save what the client says a person typed as typed" }
+
+[[requirements]]
+id = "MUNINN-MCP-TOOLS-006"
+title = "Without that promise, a person's words stay unconfirmed"
+manual = false
+design = "design/tools.md"
+ears = { type = "unwanted_behavior", trigger = "a client without that promise, or one behind Gate, says that a person typed something", system = "agent server", action = "save it as reported and untrusted" }

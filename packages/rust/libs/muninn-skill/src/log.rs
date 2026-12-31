@@ -1,0 +1,123 @@
+//! What happened to a skill, one line each.
+
+use std::fs::OpenOptions;
+use std::io::Write;
+use std::path::Path;
+
+use muninn_disk::{Error, Result, file};
+use muninn_transcript::Timestamp;
+
+/// The name of the file in a skill's folder.
+const FILE: &str = "log.md";
+
+/// Something that happened.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Event {
+    /// An agent loaded it to follow it.
+    Used,
+    /// Work that followed it went well.
+    Worked,
+    /// Work that followed it failed.
+    Failed,
+    /// A version was taken back.
+    Undone(u32),
+    /// Its first version was taken back.
+    Removed,
+    /// It was put away because nobody used it.
+    Archived,
+    /// A person brought it back.
+    Restored,
+    /// A person wants it kept, used or not.
+    Kept,
+}
+
+impl Event {
+    fn parse(text: &str) -> Option<Self> {
+        Some(match text {
+            "used" => Self::Used,
+            "worked" => Self::Worked,
+            "failed" => Self::Failed,
+            "removed" => Self::Removed,
+            "archived" => Self::Archived,
+            "restored" => Self::Restored,
+            "kept" => Self::Kept,
+            _ => Self::Undone(text.strip_prefix("undone:")?.parse().ok()?),
+        })
+    }
+
+    fn word(self) -> String {
+        match self {
+            Self::Used => "used".to_owned(),
+            Self::Worked => "worked".to_owned(),
+            Self::Failed => "failed".to_owned(),
+            Self::Undone(version) => format!("undone:{version}"),
+            Self::Removed => "removed".to_owned(),
+            Self::Archived => "archived".to_owned(),
+            Self::Restored => "restored".to_owned(),
+            Self::Kept => "kept".to_owned(),
+        }
+    }
+}
+
+/// Everything that happened to one skill, oldest first.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Log(Vec<(Timestamp, Event)>);
+
+impl Log {
+    /// Reads the log. A line that cannot be read is passed over, because a
+    /// person may write notes there.
+    pub(crate) fn read(folder: &Path) -> Result<Self> {
+        let path = folder.join(FILE);
+        if !path.is_file() {
+            return Ok(Self::default());
+        }
+        let text = file::read(&path)?;
+        let line = |line: &str| {
+            let mut words = line.strip_prefix("- ")?.split(' ');
+            Some((
+                Timestamp::parse(words.next()?)?,
+                Event::parse(words.next()?)?,
+            ))
+        };
+        Ok(Self(text.lines().filter_map(line).collect()))
+    }
+
+    /// Adds a line at the end.
+    pub(crate) fn add(folder: &Path, event: Event, by: &str, now: Timestamp) -> Result<()> {
+        let path = folder.join(FILE);
+        let line = format!("- {now} {} by:{by}\n", event.word());
+        let open = OpenOptions::new().create(true).append(true).open(&path);
+        let write = open.and_then(|mut file| {
+            file.write_all(line.as_bytes())?;
+            file.sync_all()
+        });
+        write.map_err(Error::io(&path))
+    }
+
+    pub(crate) fn count(&self, event: Event) -> usize {
+        self.0.iter().filter(|(_, e)| *e == event).count()
+    }
+
+    /// Why it is not in use, if it is not.
+    pub(crate) fn put_away(&self) -> Option<Event> {
+        let state =
+            |event: &Event| matches!(event, Event::Archived | Event::Removed | Event::Restored);
+        let last = self.0.iter().map(|(_, event)| *event).rfind(state);
+        last.filter(|event| *event != Event::Restored)
+    }
+
+    /// When it was last used or brought back.
+    pub(crate) fn last_active(&self) -> Option<Timestamp> {
+        let active = |event: &Event| {
+            matches!(
+                event,
+                Event::Used | Event::Worked | Event::Failed | Event::Restored
+            )
+        };
+        self.0
+            .iter()
+            .filter(|(_, e)| active(e))
+            .map(|(at, _)| *at)
+            .max()
+    }
+}

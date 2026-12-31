@@ -11,12 +11,10 @@ use base64::Engine;
 use base64::alphabet::URL_SAFE;
 use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
 use hyper::HeaderMap;
+use muninn_agent::{Memory, Server};
 use muninn_store::Visit;
 use muninn_vocab::Level;
 use serde::Deserialize;
-
-use crate::mcp::Server;
-use crate::memory::Memory;
 
 /// The header that Gate adds.
 const HEADER: &str = "gate-caller";
@@ -62,6 +60,8 @@ pub(crate) fn admit(headers: &HeaderMap, memory: Memory) -> Result<Server, Strin
         memory,
         visit,
         agent,
+        // A sandbox may hold more than the program that Gate thinks it is.
+        vouched: false,
     })
 }
 

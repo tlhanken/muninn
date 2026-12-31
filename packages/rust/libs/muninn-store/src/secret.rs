@@ -22,7 +22,7 @@ const BLOCK_START: &str = "-----BEGIN ";
 const BLOCK_END: &str = "PRIVATE KEY-----";
 
 /// The text with each secret replaced by a note, and what was found.
-pub(crate) fn scrub(text: &str) -> (String, Vec<&'static str>) {
+pub fn scrub(text: &str) -> (String, Vec<&'static str>) {
     let mut found = Vec::new();
     let mut clean = String::with_capacity(text.len());
     let mut rest = text;

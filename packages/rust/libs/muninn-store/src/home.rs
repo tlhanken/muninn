@@ -183,7 +183,7 @@ impl Locked<'_> {
 
     /// The space whose members are exactly these people. It is made the first
     /// time they talk.
-    pub(crate) fn space_for(&self, people: &BTreeSet<String>, now: Timestamp) -> Result<Space> {
+    pub fn space_for(&self, people: &BTreeSet<String>, now: Timestamp) -> Result<Space> {
         let found = self.spaces()?.into_iter().find(|s| s.ids() == *people);
         if let Some(space) = found {
             return Ok(space);

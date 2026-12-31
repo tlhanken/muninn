@@ -3,12 +3,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use muninn_agent::Memory;
 use muninn_model::{Cloud, Settings};
 use muninn_store::{Home, Visit};
 use muninn_vocab::Level;
 
 use crate::Failure;
-use crate::memory::Memory;
 
 /// Options that take a value.
 const VALUES: &[&str] = &[
@@ -30,7 +30,7 @@ const VALUES: &[&str] = &[
     "level",
 ];
 /// Options that stand alone.
-const SWITCHES: &[&str] = &["gate", "json", "help", "version"];
+const SWITCHES: &[&str] = &["gate", "json", "help", "version", "vouch"];
 
 /// A command line, split into words and options.
 #[derive(Debug, Default)]

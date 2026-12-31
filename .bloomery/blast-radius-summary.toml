@@ -3,43 +3,47 @@ schema_version = 1
 [crates."muninn"]
 rdeps = 0
 
-[crates."muninn-by-hand"]
+[crates."muninn-agent"]
 rdeps = 1
 
+[crates."muninn-by-hand"]
+rdeps = 2
+
 [crates."muninn-catalog"]
-rdeps = 3
+rdeps = 4
 
 [crates."muninn-disk"]
-rdeps = 9
+rdeps = 11
 
 [crates."muninn-eval"]
 rdeps = 1
 
 [crates."muninn-format"]
-rdeps = 7
-
-[crates."muninn-index"]
-rdeps = 3
-
-[crates."muninn-meaning"]
-rdeps = 4
-
-[crates."muninn-model"]
-rdeps = 4
-
-[crates."muninn-qmd"]
-rdeps = 4
-
-[crates."muninn-rank"]
-rdeps = 4
-
-[crates."muninn-store"]
-rdeps = 5
-
-[crates."muninn-transcript"]
-rdeps = 6
-
-[crates."muninn-vocab"]
 rdeps = 9
 
-# end
+[crates."muninn-index"]
+rdeps = 4
+
+[crates."muninn-meaning"]
+rdeps = 5
+
+[crates."muninn-model"]
+rdeps = 5
+
+[crates."muninn-qmd"]
+rdeps = 5
+
+[crates."muninn-rank"]
+rdeps = 6
+
+[crates."muninn-skill"]
+rdeps = 3
+
+[crates."muninn-store"]
+rdeps = 7
+
+[crates."muninn-transcript"]
+rdeps = 8
+
+[crates."muninn-vocab"]
+rdeps = 11
