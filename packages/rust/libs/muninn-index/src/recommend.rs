@@ -8,12 +8,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use muninn_rank::{content_words, plain};
 use muninn_store::{Locked, Result, Visit};
-use muninn_transcript::Timestamp;
 use rusqlite::params_from_iter;
 use rusqlite::types::Value;
 
 use crate::access::{Table, access};
-use crate::recall::log;
 use crate::{FactHit, Found, Hit, Index, Mode, sql};
 
 /// The most that is recommended at once.
@@ -96,21 +94,7 @@ struct Known {
 
 impl Index<'_> {
     /// What Muninn offers by itself at the start of a turn: what fits the
-    /// question, and what else may help with the work. Records what was shown.
-    pub fn offer(
-        &self,
-        home: &Locked<'_>,
-        visit: &Visit,
-        work: &Work<'_>,
-        now: Timestamp,
-    ) -> Result<Found> {
-        let found = self.preview(home, visit, work)?;
-        log(home, visit, &found, Mode::Automatic, now)?;
-        Ok(found)
-    }
-
-    /// The same without a record, for a person who wants to see what an agent
-    /// would be offered.
+    /// question, and what else may help with the work. Nothing is recorded.
     pub fn preview(&self, home: &Locked<'_>, visit: &Visit, work: &Work<'_>) -> Result<Found> {
         let mode = Mode::Automatic;
         let seen: BTreeSet<_> = work.seen.iter().cloned().collect();

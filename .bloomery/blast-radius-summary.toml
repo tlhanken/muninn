@@ -13,37 +13,43 @@ rdeps = 2
 rdeps = 4
 
 [crates."muninn-disk"]
-rdeps = 11
+rdeps = 13
 
 [crates."muninn-eval"]
 rdeps = 1
 
 [crates."muninn-format"]
-rdeps = 9
+rdeps = 11
 
 [crates."muninn-index"]
-rdeps = 4
+rdeps = 5
 
 [crates."muninn-meaning"]
-rdeps = 5
+rdeps = 6
 
 [crates."muninn-model"]
 rdeps = 5
 
+[crates."muninn-offer"]
+rdeps = 3
+
 [crates."muninn-qmd"]
-rdeps = 5
+rdeps = 6
 
 [crates."muninn-rank"]
-rdeps = 6
+rdeps = 8
+
+[crates."muninn-remind"]
+rdeps = 3
 
 [crates."muninn-skill"]
 rdeps = 3
 
 [crates."muninn-store"]
-rdeps = 7
+rdeps = 9
 
 [crates."muninn-transcript"]
-rdeps = 8
+rdeps = 10
 
 [crates."muninn-vocab"]
-rdeps = 11
+rdeps = 13

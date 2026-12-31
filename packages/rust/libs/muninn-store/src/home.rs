@@ -200,7 +200,15 @@ impl Locked<'_> {
         } else {
             name
         };
-        self.add_space(&name, people, now)
+        // Whoever joined the space of these people made it one of others, and
+        // it kept its name.
+        let folder = self.root.join(SPACES);
+        let mut names = (2..).map(|n| format!("{name}-{n}"));
+        let mut free = name.clone();
+        while folder.join(&free).exists() {
+            free = names.next().unwrap_or_default();
+        }
+        self.add_space(&free, people, now)
     }
 
     /// Refuses anyone who is not in the registry.

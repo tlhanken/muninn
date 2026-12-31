@@ -1,0 +1,30 @@
+schema_version = 1
+group = "HABIT"
+
+[[requirements]]
+id = "MUNINN-RECALL-HABIT-001"
+title = "What helped comes up sooner"
+manual = false
+design = "design/habit.md"
+ears = { type = "event", trigger = "an agent says that it used a memory", system = "recall", action = "offer that memory before others that fit as well, and the more so the more recent the use" }
+
+[[requirements]]
+id = "MUNINN-RECALL-HABIT-002"
+title = "What never helps comes up later"
+manual = false
+design = "design/habit.md"
+ears = { type = "event", trigger = "a memory was offered and not used in a conversation that says what it used", system = "recall", action = "offer it later each time, and stop recommending it after five times" }
+
+[[requirements]]
+id = "MUNINN-RECALL-HABIT-003"
+title = "Silence says nothing"
+manual = false
+design = "design/habit.md"
+ears = { type = "unwanted_behavior", trigger = "a conversation never says what it used", system = "recall", action = "leave the order as it is" }
+
+[[requirements]]
+id = "MUNINN-RECALL-HABIT-004"
+title = "Use is kept in the files"
+manual = false
+design = "design/habit.md"
+ears = { type = "ubiquitous", system = "recall", action = "work out the order only from the record next to the conversations that these people may read" }

@@ -1,0 +1,30 @@
+schema_version = 1
+group = "CUE"
+
+[[requirements]]
+id = "MUNINN-REMIND-CUE-001"
+title = "It comes up at its time"
+manual = false
+design = "design/reminders.md"
+ears = { type = "event", trigger = "its time has come", system = "reminder list", action = "offer it with the reason" }
+
+[[requirements]]
+id = "MUNINN-REMIND-CUE-002"
+title = "It comes up with its topic"
+manual = false
+design = "design/reminders.md"
+ears = { type = "event", trigger = "a request, an earlier one or the project names one of its topics", system = "reminder list", action = "offer it with the reason, once its time has come too" }
+
+[[requirements]]
+id = "MUNINN-REMIND-CUE-003"
+title = "It does not nag"
+manual = false
+design = "design/reminders.md"
+ears = { type = "ubiquitous", system = "reminder list", action = "offer a reminder once in a conversation and in at most three conversations, and never after it is done or long past" }
+
+[[requirements]]
+id = "MUNINN-REMIND-CUE-004"
+title = "Reminders follow the rules for memories"
+manual = false
+design = "design/reminders.md"
+ears = { type = "ubiquitous", system = "reminder list", action = "offer only trusted reminders, and show any only to people who could know it when it was made and to models that may read its level" }

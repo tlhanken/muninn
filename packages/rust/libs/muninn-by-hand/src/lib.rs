@@ -6,6 +6,7 @@ mod change;
 mod check;
 mod describe;
 mod look;
+mod remind;
 mod skills;
 mod told;
 
@@ -13,5 +14,6 @@ pub use change::{confirm, correct, forget, remember};
 pub use check::check_folder;
 pub use describe::{found_json, offered_json};
 pub use look::{Reader, people, spaces};
+pub use remind::{due_json, finish, remind, reminders};
 pub use skills::{Skills, tidy};
 pub use told::{Told, failed};

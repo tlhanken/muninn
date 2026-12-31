@@ -2,6 +2,8 @@
 muninn-catalog = { workspace = true }
 muninn-format = { workspace = true }
 muninn-index = { workspace = true }
+muninn-offer = { workspace = true }
+muninn-remind = { workspace = true }
 muninn-skill = { workspace = true }
 muninn-store = { workspace = true }
 muninn-transcript = { workspace = true }

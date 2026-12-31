@@ -1,0 +1,30 @@
+schema_version = 1
+group = "NOTE"
+
+[[requirements]]
+id = "MUNINN-REMIND-NOTE-001"
+title = "A reminder is a plain page"
+manual = false
+design = "design/reminders.md"
+ears = { type = "event", trigger = "a person asks to be reminded", system = "reminder list", action = "keep the reminder as a page that names the words that asked for it" }
+
+[[requirements]]
+id = "MUNINN-REMIND-NOTE-002"
+title = "An agent's reminder is as trusted as the words behind it"
+manual = false
+design = "design/reminders.md"
+ears = { type = "event", trigger = "an agent saves a reminder", system = "reminder list", action = "take its trust from the first message that holds the quoted words, and refuse it when there is none" }
+
+[[requirements]]
+id = "MUNINN-REMIND-NOTE-003"
+title = "A person can let it through"
+manual = false
+design = "design/reminders.md"
+ears = { type = "event", trigger = "a person confirms a reminder", system = "reminder list", action = "let it come up by itself from then on" }
+
+[[requirements]]
+id = "MUNINN-REMIND-NOTE-004"
+title = "A reminder needs a time or a topic"
+manual = false
+design = "design/reminders.md"
+ears = { type = "unwanted_behavior", trigger = "a reminder is empty, too long, or has neither a time nor a topic", system = "reminder list", action = "refuse it" }

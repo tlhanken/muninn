@@ -11,6 +11,7 @@ muninn-eval = { workspace = true }
 muninn-index = { workspace = true }
 muninn-meaning = { workspace = true }
 muninn-model = { workspace = true }
+muninn-remind = { workspace = true }
 muninn-skill = { workspace = true }
 muninn-store = { workspace = true }
 muninn-transcript = { workspace = true }

@@ -18,3 +18,4 @@ description: |
 - [Meaning](design/meaning.md)
 - [QMD](design/qmd.md)
 - [Recommend](design/recommend.md)
+- [Habit](design/habit.md)

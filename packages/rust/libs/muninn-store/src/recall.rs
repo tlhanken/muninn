@@ -41,8 +41,6 @@ pub fn log_recall(
         return Ok(());
     }
     let space = store.space_for(&visit.people, now)?;
-    let folder = space.path().join("recall");
-    std::fs::create_dir_all(&folder).map_err(Error::io(&folder))?;
     let kind = if automatic { "automatic" } else { "search" };
     let mut lines = String::new();
     for item in shown {
@@ -51,13 +49,7 @@ pub fn log_recall(
             item.episode, item.number, item.space, item.level, item.trust
         );
     }
-    let path = folder.join(format!("{}.md", visit.slug()));
-    let append = OpenOptions::new().create(true).append(true).open(&path);
-    let write = append.and_then(|mut file| {
-        file.write_all(lines.as_bytes())?;
-        file.sync_all()
-    });
-    write.map_err(Error::io(&path))
+    append(&space, &visit.slug(), &lines)
 }
 
 /// Records what is not a memory but was shown all the same, such as a skill.
@@ -77,6 +69,19 @@ pub fn log_shown(
         .cloned()
         .collect();
     log_recall(store, visit, &new, false, now)
+}
+
+/// Adds lines to the record of one conversation, by its short name.
+pub fn append(space: &Space, slug: &str, lines: &str) -> Result<()> {
+    let folder = space.path().join("recall");
+    std::fs::create_dir_all(&folder).map_err(Error::io(&folder))?;
+    let path = folder.join(format!("{slug}.md"));
+    let open = OpenOptions::new().create(true).append(true).open(&path);
+    let write = open.and_then(|mut file| {
+        file.write_all(lines.as_bytes())?;
+        file.sync_all()
+    });
+    write.map_err(Error::io(&path))
 }
 
 fn read_all(space: &Space, slug: &str) -> Result<String> {
@@ -113,8 +118,14 @@ pub(crate) fn read(space: &Space, slug: &str) -> Result<Vec<Recalled>> {
         trust: Trust::Untrusted,
     };
     let text = read_all(space, slug)?;
+    // What an agent used was shown to it before.
+    let says_more = |line: &&str| {
+        let word = line.split(' ').nth(2).unwrap_or_default();
+        !matches!(word, "used" | "reported")
+    };
     Ok(text
         .lines()
+        .filter(says_more)
         .map(|line| read_line(line).unwrap_or_else(unknown))
         .collect())
 }

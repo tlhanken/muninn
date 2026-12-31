@@ -13,7 +13,7 @@ id = "MUNINN-MCP-TOOLS-002"
 title = "Agents cannot confirm, purge or change who they are"
 manual = false
 design = "design/tools.md"
-ears = { type = "ubiquitous", system = "agent server", action = "offer only tools for searching, recalling, noting, saving the conversation and using skills" }
+ears = { type = "ubiquitous", system = "agent server", action = "offer only tools for searching, recalling, noting, reminding, reporting use, saving the conversation and using skills" }
 
 [[requirements]]
 id = "MUNINN-MCP-TOOLS-003"
@@ -42,3 +42,10 @@ title = "Without that promise, a person's words stay unconfirmed"
 manual = false
 design = "design/tools.md"
 ears = { type = "unwanted_behavior", trigger = "a client without that promise, or one behind Gate, says that a person typed something", system = "agent server", action = "save it as reported and untrusted" }
+
+[[requirements]]
+id = "MUNINN-MCP-TOOLS-007"
+title = "Recall brings reminders"
+manual = false
+design = "design/tools.md"
+ears = { type = "event", trigger = "a program calls recall", system = "agent server", action = "add the reminders that come up now, each with its reason" }

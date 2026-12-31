@@ -3,7 +3,7 @@
 use std::fs;
 
 use muninn_disk::{Error, Result, file};
-use muninn_store::{Said, Space, scrub, standing};
+use muninn_store::{Space, Standing, one_line, scrub, standing};
 use muninn_transcript::Timestamp;
 use muninn_vocab::{Level, Origin};
 
@@ -11,8 +11,6 @@ use crate::log::{Event, Log};
 use crate::page::{Page, Quote};
 use crate::shelf::{Shelf, Skill, commit, folder, numbers, unreadable, version_path};
 
-/// A shorter quote shows too little, unless it is the whole message.
-const SHORTEST_QUOTE: usize = 8;
 const MOST_QUOTES: usize = 5;
 /// A shorter line may be the same by chance.
 const SHORTEST_LINE: usize = 25;
@@ -56,8 +54,8 @@ impl Shelf<'_> {
         // Whatever an agent writes may repeat anything it has seen.
         let mut standing = standing(self.home, self.visit)?;
         standing.audience.insert(agent.to_owned());
-        let because = evidence(&standing.said, &draft.because)?;
-        own_words(&standing.said, &draft.text)?;
+        let because = evidence(&standing, &draft.because)?;
+        own_words(&standing, &draft.text)?;
         let level = standing.level.unwrap_or(Level::Private);
         let old = self.base(draft)?;
         let level = old.as_ref().map_or(level, |old| old.page.level.max(level));
@@ -235,7 +233,7 @@ fn write(space: &Space, old: Option<&Skill>, mut page: Page, now: Timestamp) -> 
 
 /// Refuses a skill with a line that came from a tool or a paste. A good quote
 /// next to it does not make such a line safe to follow.
-fn own_words(said: &[Said], text: &str) -> Result<()> {
+fn own_words(standing: &Standing, text: &str) -> Result<()> {
     for line in text.lines() {
         // Without a list mark, such as `- ` or `12. `.
         let item = line
@@ -250,9 +248,7 @@ fn own_words(said: &[Said], text: &str) -> Result<()> {
         if words.len() < SHORTEST_LINE {
             continue;
         }
-        let first = said
-            .iter()
-            .find(|s| one_line(&s.entry.text).contains(&words));
+        let first = standing.first(&words);
         if first.is_some_and(|s| matches!(s.entry.origin, Origin::Tool | Origin::Pasted)) {
             let message = format!("\"{words}\" came from a tool or a paste");
             return Err(Error::Refused("OnlyOutsideText", message));
@@ -264,7 +260,7 @@ fn own_words(said: &[Said], text: &str) -> Result<()> {
 /// Finds where each quote was said first. Text that a tool returned or a
 /// person pasted may be anyone's, so it is never enough by itself, and
 /// repeating it later does not make it better.
-fn evidence(said: &[Said], quotes: &[String]) -> Result<Vec<Quote>> {
+fn evidence(standing: &Standing, quotes: &[String]) -> Result<Vec<Quote>> {
     let refuse = |code, message: String| Err(Error::Refused(code, message));
     if quotes.is_empty() || quotes.len() > MOST_QUOTES {
         let message = format!("a skill rests on 1 to {MOST_QUOTES} quotes");
@@ -274,12 +270,7 @@ fn evidence(said: &[Said], quotes: &[String]) -> Result<Vec<Quote>> {
     let mut own = false;
     for quote in quotes {
         let words = one_line(quote);
-        let holds = |said: &&Said| {
-            let text = one_line(&said.entry.text);
-            let long = words.len() >= SHORTEST_QUOTE || words == text;
-            !words.is_empty() && long && text.contains(&words)
-        };
-        let Some(first) = said.iter().find(holds) else {
+        let Some(first) = standing.first(quote) else {
             let message = format!("nobody said \"{words}\" in this conversation");
             return refuse("NoEvidence", message);
         };
@@ -294,8 +285,4 @@ fn evidence(said: &[Said], quotes: &[String]) -> Result<Vec<Quote>> {
         return refuse("OnlyOutsideText", message);
     }
     Ok(found)
-}
-
-fn one_line(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }

@@ -31,8 +31,9 @@ pub fn remember(home: &Home, visit: &Visit, entry: NewEntry, now: Timestamp) -> 
 
 /// Marks entries and facts as trusted, both at once if need be.
 pub fn confirm(home: &Locked<'_>, ids: Vec<String>, by: &str, now: Timestamp) -> Result<Told> {
+    let (reminders, ids): (Vec<_>, Vec<_>) = ids.into_iter().partition(|id| id.starts_with("rem_"));
     let (facts, entries): (Vec<_>, Vec<_>) = ids.into_iter().partition(|id| is_fact(id));
-    let mut count = 0;
+    let mut count = muninn_remind::confirm(home, &reminders, by, now)?;
     if !entries.is_empty() {
         count += store::confirm(home, &entries, by, now)?;
     }

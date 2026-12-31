@@ -1,0 +1,19 @@
+[dependencies]
+muninn-disk = { workspace = true }
+muninn-index = { workspace = true }
+muninn-store = { workspace = true }
+muninn-transcript = { workspace = true }
+
+[dev-dependencies]
+muninn-vocab = { workspace = true }
+tempfile = { workspace = true }
+
+[lints]
+workspace = true
+
+[package]
+description = "Learns from use which memories are worth offering"
+edition.workspace = true
+license.workspace = true
+name = "muninn-offer"
+version.workspace = true

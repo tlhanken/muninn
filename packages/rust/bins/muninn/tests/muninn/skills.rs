@@ -10,7 +10,7 @@ use crate::serve::{Gate, caller};
 const ALL: [&str; 4] = ["--people", "p_robin,a_muninn", "--clearance", "private"];
 
 /// Calls tools one after the other in the session `kiln`.
-fn talk(household: &Household, more: &[&str], calls: &[(&str, Value)]) -> Vec<(bool, Value)> {
+pub fn talk(household: &Household, more: &[&str], calls: &[(&str, Value)]) -> Vec<(bool, Value)> {
     let line = |(tool, arguments): &(&str, Value)| {
         let params = json!({"name": tool, "arguments": arguments});
         let request = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params});

@@ -28,6 +28,8 @@ const VALUES: &[&str] = &[
     "again",
     "project",
     "level",
+    "due",
+    "about",
 ];
 /// Options that stand alone.
 const SWITCHES: &[&str] = &["gate", "json", "help", "version", "vouch"];

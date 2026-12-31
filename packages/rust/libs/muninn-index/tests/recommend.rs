@@ -88,7 +88,7 @@ impl Desk {
     fn offer(&self, visit: &Visit, work: &Work<'_>) -> Found {
         let lock = self.home.lock().expect("the lock");
         let index = Index::open(&lock, Engine::Words).expect("an index");
-        index.offer(&lock, visit, work, at(1)).expect("an answer")
+        index.preview(&lock, visit, work).expect("an answer")
     }
 }
 

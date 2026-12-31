@@ -66,7 +66,13 @@ impl Reader<'_> {
 
     /// What an agent would be offered. It is not logged, because no agent
     /// sees it.
-    pub fn recall(&self, question: &str, limit: usize, project: Option<&str>) -> Result<Told> {
+    pub fn recall(
+        &self,
+        question: &str,
+        limit: usize,
+        project: Option<&str>,
+        now: Timestamp,
+    ) -> Result<Told> {
         let work = Work {
             question,
             limit,
@@ -74,7 +80,7 @@ impl Reader<'_> {
             project,
             seen: &[],
         };
-        let found = self.index.preview(self.home, self.visit, &work)?;
+        let found = muninn_offer::preview(&self.index, self.home, self.visit, &work, now)?;
         Ok(Told::new(offered(&found), offered_json(&found)))
     }
 

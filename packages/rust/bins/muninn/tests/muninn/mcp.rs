@@ -75,11 +75,14 @@ fn current_clients_need_no_handshake() {
     let tools = answers[1]["result"]["tools"].as_array().expect("tools");
     let names: Vec<_> = tools.iter().map(|tool| &tool["name"]).collect();
     let all = [
+        "finish_reminder",
         "list_skills",
         "note",
         "open_skill",
         "recall",
+        "remind",
         "report_skill",
+        "report_used",
         "save_messages",
         "search",
         "undo_skill",

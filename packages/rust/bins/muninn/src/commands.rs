@@ -12,7 +12,9 @@ use muninn_eval::{Golden, Helpers};
 use muninn_index::Index;
 use muninn_meaning::{Meaning, MiniLm};
 use muninn_model::Model;
+use muninn_remind::Wish;
 use muninn_store::{self as store, Error, Home, NewEntry};
+use muninn_transcript::Timestamp;
 use muninn_vocab::{Level, Origin};
 
 use serde_json::json;
@@ -147,10 +149,36 @@ fn look(args: &Args, words: &[&str]) -> Found {
         ["people"] => muninn_by_hand::people(&args.home()?)?,
         ["spaces"] => muninn_by_hand::spaces(&args.home()?)?,
         ["search" | "recall" | "show", _] | ["conversations" | "pages"] => read(args, words)?,
+        ["remind", _] | ["reminders"] | ["done", _] => remind(args, words)?,
         ["skills"] | ["skill", ..] => skill(args, words)?,
         _ => return Ok(None),
     };
     Ok(Some(told))
+}
+
+fn remind(args: &Args, words: &[&str]) -> Outcome {
+    let visit = args.visit(format!("remind {} {}", process::id(), now()))?;
+    let home = args.home()?;
+    let home = home.lock()?;
+    Ok(match words {
+        ["remind", text] => {
+            let due = args.option("due").map(|due| {
+                let day = Timestamp::parse(&format!("{due}T00:00:00Z"));
+                let wrong = || Failure::Usage("--due is a day or a time in UTC".to_owned());
+                Timestamp::parse(due).or(day).ok_or_else(wrong)
+            });
+            let about = args.option("about").unwrap_or_default().split(',');
+            let about = about.map(str::trim).filter(|topic| !topic.is_empty());
+            let wish = Wish {
+                text: (*text).to_owned(),
+                due: due.transpose()?,
+                about: about.map(str::to_owned).collect(),
+            };
+            muninn_by_hand::remind(&home, &visit, wish, args.require("by")?, now())?
+        }
+        ["done", id] => muninn_by_hand::finish(&home, &visit, id, args.require("by")?, now())?,
+        _ => muninn_by_hand::reminders(&home, &visit)?,
+    })
 }
 
 fn skill(args: &Args, words: &[&str]) -> Outcome {
@@ -192,7 +220,9 @@ fn read(args: &Args, words: &[&str]) -> Outcome {
     };
     Ok(match words {
         ["search", question] => reader.search(question, args.limit()?, now())?,
-        ["recall", question] => reader.recall(question, args.limit()?, args.option("project"))?,
+        ["recall", question] => {
+            reader.recall(question, args.limit()?, args.option("project"), now())?
+        }
         ["conversations"] => reader.conversations()?,
         ["pages"] => reader.pages()?,
         _ => reader.show(words.last().unwrap_or(&""))?,

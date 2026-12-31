@@ -48,10 +48,20 @@ Change. --by is taken at its word.
                                        Save something that all of these may know. With - as
                                        TEXT it comes from standard input and counts as pasted,
                                        so untrusted, unless --source says typed
-  confirm ID... --by ID                Mark entries or facts as trusted
+  confirm ID... --by ID                Mark entries, facts or reminders as trusted
   correct ID TEXT --by ID              Replace a fact with better words
   forget ID... --by ID                 No longer find or offer these facts
   purge --by ID                        Remove a leaked secret, read from standard input
+
+Reminders. They come up in what an agent is offered.
+  remind TEXT --by ID --people ID,ID [--due DAY] [--about TOPIC,TOPIC]
+                                       Bring this up from a day or a time in UTC, such as
+                                       2027-03-01T09:00:00Z, or when a topic comes up. With
+                                       both it waits for both
+  reminders --people ID,ID [--clearance LEVEL]
+                                       List what is not done
+  done ID --by ID --people ID,ID [--clearance LEVEL]
+                                       Finish a reminder
 
 Skills. --people and --by work as above.
   skills --people ID,ID [--clearance LEVEL]

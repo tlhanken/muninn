@@ -12,9 +12,11 @@
 use std::io::{self, BufRead, Write};
 
 use muninn_index::{Found, Mode, Work};
+use muninn_remind::Wish;
 use muninn_skill::Caller;
 use muninn_store::{Error, NewEntry, Visit, end, save};
-use muninn_vocab::Origin;
+use muninn_transcript::Timestamp;
+use muninn_vocab::{Origin, Trust};
 use serde_json::{Value, json};
 
 use crate::memory::Memory;
@@ -236,9 +238,17 @@ impl Server {
                     seen: &seen[seen.len().saturating_sub(SEEN)..],
                 };
                 self.offer(&work)
-                    .map(|found| muninn_by_hand::offered_json(&found))
             }
             "note" => self.note(text("text")?),
+            "remind" => self.remind(params)?,
+            "finish_reminder" => {
+                let id = text("id")?;
+                let finished = self.memory.home.lock().and_then(|home| {
+                    muninn_remind::finish(&home, &self.visit, id, &self.agent, now())
+                });
+                finished.map(|note| json!({"finished": note.id}))
+            }
+            "report_used" => self.used(&texts(params, "ids")?),
             _ => self.skill(name, params)?,
         };
         // The agent should see why a tool failed, so this is not a fault.
@@ -278,10 +288,49 @@ impl Server {
         index.recall(&home, &self.visit, question, limit, mode, now())
     }
 
-    fn offer(&self, work: &Work<'_>) -> Result<Found, Error> {
+    fn offer(&self, work: &Work<'_>) -> Result<Value, Error> {
         let home = self.memory.home.lock()?;
         let index = self.memory.index(&home)?;
-        index.offer(&home, &self.visit, work, now())
+        let found = muninn_offer::offer(&index, &home, &self.visit, work, now())?;
+        let project = work.project.unwrap_or_default();
+        let said = format!("{} {} {project}", work.earlier.join(" "), work.question);
+        let due = muninn_remind::come_up(&home, &self.visit, &said, now())?;
+        let mut answer = muninn_by_hand::offered_json(&found);
+        answer["reminders"] = due.iter().map(muninn_by_hand::due_json).collect();
+        Ok(answer)
+    }
+
+    fn used(&self, ids: &[String]) -> Result<Value, Error> {
+        let home = self.memory.home.lock()?;
+        let index = self.memory.index(&home)?;
+        let count = muninn_offer::used(&index, &home, &self.visit, ids, now())?;
+        Ok(json!({"recorded": count}))
+    }
+
+    fn remind(&self, params: &Value) -> Result<Result<Value, Error>, Fault> {
+        let text = |field: &str| {
+            let value = params.pointer(&format!("/arguments/{field}"));
+            value.and_then(Value::as_str)
+        };
+        let missing = |field: &str| Fault::new(-32602, format!("`{field}` should be text"));
+        let unknown = || Fault::new(-32602, "`due` should look like 2027-03-01T09:00:00Z");
+        let due = text("due").map(|due| Timestamp::parse(due).ok_or_else(unknown));
+        let wish = Wish {
+            text: text("text").ok_or_else(|| missing("text"))?.to_owned(),
+            due: due.transpose()?,
+            about: texts(params, "about")?,
+        };
+        let because = text("because").ok_or_else(|| missing("because"))?;
+        let by = (self.agent.as_str(), because);
+        let saved = self
+            .memory
+            .home
+            .lock()
+            .and_then(|home| muninn_remind::notice(&home, &self.visit, wish, by, now()));
+        Ok(saved.map(|note| {
+            let waits = note.trust == Trust::Untrusted;
+            json!({"id": note.id, "needs a person to confirm it": waits})
+        }))
     }
 
     fn note(&self, text: &str) -> Result<Value, Error> {

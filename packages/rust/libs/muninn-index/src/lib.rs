@@ -23,7 +23,7 @@ use rusqlite::Connection;
 pub use access::{Access, Table, access};
 pub use fact::FactHit;
 pub use query::{Hit, Mode};
-pub use recall::Found;
+pub use recall::{Found, log};
 pub use recommend::{Item, Recommended, Work};
 
 const FILE: &str = "index.sqlite";

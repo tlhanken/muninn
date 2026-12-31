@@ -21,3 +21,10 @@ title = "Skills by hand"
 manual = false
 design = "design/change.md"
 ears = { type = "event", trigger = "a person looks at skills or adds, undoes, keeps or restores one", system = "muninn command", action = "do it and show who wrote each version and which words it came from" }
+
+[[requirements]]
+id = "MUNINN-CLI-CHANGE-004"
+title = "Reminders by hand"
+manual = false
+design = "design/change.md"
+ears = { type = "event", trigger = "a person saves, lists or finishes a reminder", system = "muninn command", action = "do it, and say which reminders wait for a person to confirm them" }

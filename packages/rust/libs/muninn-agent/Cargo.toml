@@ -3,7 +3,9 @@ muninn-by-hand = { workspace = true }
 muninn-disk = { workspace = true }
 muninn-index = { workspace = true }
 muninn-meaning = { workspace = true }
+muninn-offer = { workspace = true }
 muninn-qmd = { workspace = true }
+muninn-remind = { workspace = true }
 muninn-skill = { workspace = true }
 muninn-store = { workspace = true }
 muninn-transcript = { workspace = true }

@@ -1,0 +1,20 @@
+[dependencies]
+muninn-disk = { workspace = true }
+muninn-format = { workspace = true }
+muninn-rank = { workspace = true }
+muninn-store = { workspace = true }
+muninn-transcript = { workspace = true }
+muninn-vocab = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
+[lints]
+workspace = true
+
+[package]
+description = "Reminders that come up at the right time or topic"
+edition.workspace = true
+license.workspace = true
+name = "muninn-remind"
+version.workspace = true

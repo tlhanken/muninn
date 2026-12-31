@@ -70,6 +70,27 @@ pub struct Standing {
     pub said: Vec<Said>,
 }
 
+/// A shorter quote shows too little, unless it is the whole message.
+const SHORTEST_QUOTE: usize = 8;
+
+impl Standing {
+    /// Where these words were said first, whatever the spacing. Repeating
+    /// them later does not make them anyone else's.
+    pub fn first(&self, quote: &str) -> Option<&Said> {
+        let words = one_line(quote);
+        self.said.iter().find(|said| {
+            let text = one_line(&said.entry.text);
+            let long = words.len() >= SHORTEST_QUOTE || words == text;
+            !words.is_empty() && long && text.contains(&words)
+        })
+    }
+}
+
+/// Text on one line, with single spaces.
+pub fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// Reads what was said and shown in a conversation so far.
 pub fn standing(home: &crate::Locked<'_>, visit: &Visit) -> Result<Standing> {
     visit.validate(home)?;

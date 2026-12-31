@@ -27,7 +27,7 @@ fn memory_tools() -> Value {
             "name": "recall",
             "description": "What Muninn offers by itself at the start of a turn: trusted facts and \
     quotes from earlier conversations that fit the question, what is known about the people \
-    present, and what else may help with the work, each with the reason. For programs that ask on every turn. To look something up, use search.",
+    present, what else may help with the work, each with the reason, and reminders that are due. For programs that ask on every turn. To look something up, use search.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -51,6 +51,41 @@ fn memory_tools() -> Value {
                 "required": ["question"],
             },
             "annotations": {"readOnlyHint": true},
+        },
+        {
+            "name": "finish_reminder",
+            "description": "Mark a reminder as done, so that it does not come up again.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"id": {"type": "string"}},
+                "required": ["id"],
+            },
+        },
+        {
+            "name": "remind",
+            "description": "Save a reminder that the person asked for. It comes up in a later \
+    conversation once it is due, or when one of its topics comes up. With both it waits for both. \
+    because is a quote, word for word, of what was said here that asks for it.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "text": {"type": "string", "maxLength": 300},
+                    "due": {"type": "string", "description": "In UTC, as 2027-03-01T09:00:00Z."},
+                    "about": {"type": "array", "items": {"type": "string"}, "maxItems": 10},
+                    "because": {"type": "string"},
+                },
+                "required": ["text", "because"],
+            },
+        },
+        {
+            "name": "report_used",
+            "description": "Say which memories from recall helped, by their IDs. Leave the list \
+    empty when none did. What helps comes up sooner, and what never does comes up later.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"ids": {"type": "array", "items": {"type": "string"}}},
+                "required": ["ids"],
+            },
         },
         {
             "name": "search",

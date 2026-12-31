@@ -154,7 +154,8 @@ impl Index<'_> {
     }
 }
 
-pub(crate) fn log(
+/// Records what an agent is about to see.
+pub fn log(
     home: &Locked<'_>,
     visit: &Visit,
     found: &Found,

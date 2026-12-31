@@ -185,3 +185,18 @@ fn a_home_without_its_empty_folder_still_works() {
     let now = muninn_transcript::Timestamp::from_unix(0);
     home.add_space("robin", &robin, now).expect("a space");
 }
+
+#[test]
+fn people_can_go_on_alone_after_someone_joined_their_space() {
+    let household = Household::new();
+    let alone = |session| visit(session, &["p_robin", "a_muninn"]);
+    household.save(&alone("1"), said("p_robin", "a kite"), 0);
+    let home = household.home.lock().expect("the lock");
+    home.join("a_muninn+p_robin", "p_sam", at(1))
+        .expect("joined");
+    drop(home);
+    household.save(&alone("2"), said("p_robin", "a secret"), 2);
+    let kept = household.entries();
+    let secret = kept.iter().find(|(_, e)| e.text == "a secret");
+    assert_eq!(secret.expect("saved").0, "a_muninn+p_robin-2");
+}

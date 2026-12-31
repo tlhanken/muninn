@@ -10,8 +10,10 @@ members = [
   "packages/rust/libs/muninn-index",
   "packages/rust/libs/muninn-meaning",
   "packages/rust/libs/muninn-model",
+  "packages/rust/libs/muninn-offer",
   "packages/rust/libs/muninn-qmd",
   "packages/rust/libs/muninn-rank",
+  "packages/rust/libs/muninn-remind",
   "packages/rust/libs/muninn-skill",
   "packages/rust/libs/muninn-store",
   "packages/rust/libs/muninn-transcript",
@@ -40,8 +42,10 @@ muninn-format = { default-features = false, path = "packages/rust/libs/muninn-fo
 muninn-index = { default-features = false, path = "packages/rust/libs/muninn-index" }
 muninn-meaning = { default-features = false, path = "packages/rust/libs/muninn-meaning" }
 muninn-model = { default-features = false, path = "packages/rust/libs/muninn-model" }
+muninn-offer = { default-features = false, path = "packages/rust/libs/muninn-offer" }
 muninn-qmd = { default-features = false, path = "packages/rust/libs/muninn-qmd" }
 muninn-rank = { default-features = false, path = "packages/rust/libs/muninn-rank" }
+muninn-remind = { default-features = false, path = "packages/rust/libs/muninn-remind" }
 muninn-skill = { default-features = false, path = "packages/rust/libs/muninn-skill" }
 muninn-store = { default-features = false, path = "packages/rust/libs/muninn-store" }
 muninn-transcript = { default-features = false, path = "packages/rust/libs/muninn-transcript" }
