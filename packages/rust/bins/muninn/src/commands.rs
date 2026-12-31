@@ -394,6 +394,7 @@ fn librarian(args: &Args, words: &[&str]) -> Outcome {
     let home = home.lock()?;
     Ok(match words {
         ["review"] => muninn_by_hand::review(&home, by)?,
+        ["review", "notes"] => muninn_by_hand::review_notes(&home, by)?,
         ["review", what @ ("accept" | "refuse" | "undo"), id] => {
             muninn_by_hand::decide(&home, what, id, by, now())?
         }

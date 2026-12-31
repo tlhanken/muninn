@@ -14,3 +14,17 @@ title = "Importing again adds nothing"
 manual = false
 design = "design/import.md"
 ears = { type = "event", trigger = "the same notes are imported again", system = "importer", action = "store no second copy and leave the originals unchanged" }
+
+[[requirements]]
+id = "MUNINN-ARCHIVE-IMPORT-003"
+title = "Old notes keep their day"
+manual = false
+design = "design/import.md"
+ears = { type = "event", trigger = "a note says when it was updated, dated or created", system = "importer", action = "store it under that day" }
+
+[[requirements]]
+id = "MUNINN-ARCHIVE-IMPORT-004"
+title = "A person confirms whole notes"
+manual = false
+design = "design/import.md"
+ears = { type = "event", trigger = "a person reviews old notes", system = "muninn command", action = "list each note that is not confirmed, with the ID that confirms all of it" }

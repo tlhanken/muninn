@@ -3,9 +3,9 @@
 use std::fmt::Write as _;
 
 use muninn_librarian::{Night, Proposal, State, accept, proposals, refuse, undo};
-use muninn_store::{Home, Locked, Result};
-use muninn_transcript::Timestamp;
-use muninn_vocab::Flag;
+use muninn_store::{Home, Locked, Result, Space};
+use muninn_transcript::{Entry, Timestamp};
+use muninn_vocab::{Flag, Origin, Trust};
 use serde_json::{Value, json};
 
 use crate::told::Told;
@@ -80,6 +80,34 @@ pub fn review(home: &Locked<'_>, by: &str) -> Result<Told> {
         text,
         json!({"merges": merges, "contested": contested}),
     ))
+}
+
+/// Old notes that nobody has confirmed yet, one line for each file.
+pub fn review_notes(home: &Locked<'_>, by: &str) -> Result<Told> {
+    let mut notes = Vec::new();
+    let mut text = String::new();
+    for space in muninn_catalog::own_spaces(home, by)? {
+        for path in space.transcripts()? {
+            let transcript = Space::transcript(&path)?;
+            let entries = transcript.entries.iter().map(|r| &r.entry);
+            let waiting = |e: &&Entry| e.origin == Origin::Imported && e.trust == Trust::Untrusted;
+            let count = entries.clone().filter(waiting).count();
+            if count == 0 {
+                continue;
+            }
+            let id = transcript.page.field("id").unwrap_or_default();
+            let mut lines = entries.flat_map(|e| e.text.lines());
+            let title = lines.find_map(|line| line.strip_prefix("# "));
+            let title: String = title.unwrap_or("no title").chars().take(80).collect();
+            let _ = writeln!(text, "{id}  {title}, {count} parts");
+            notes.push(json!({"id": id, "title": title, "parts": count}));
+        }
+    }
+    let _ = writeln!(text, "{} notes to confirm", notes.len());
+    if !notes.is_empty() {
+        text += "`muninn show ID` reads one, and `muninn confirm ID...` trusts all of it.\n";
+    }
+    Ok(Told::new(text, json!({"notes": notes})))
 }
 
 fn merge(proposal: &Proposal) -> Value {

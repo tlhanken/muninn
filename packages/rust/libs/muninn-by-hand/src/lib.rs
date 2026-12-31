@@ -14,7 +14,7 @@ mod told;
 pub use change::{confirm, correct, forget, remember};
 pub use check::check_folder;
 pub use describe::{found_json, offered_json};
-pub use librarian::{decide, known_for, night, review, who_knows};
+pub use librarian::{decide, known_for, night, review, review_notes, who_knows};
 pub use look::{Reader, people, spaces};
 pub use remind::{due_json, finish, remind, reminders};
 pub use skills::{Skills, tidy};

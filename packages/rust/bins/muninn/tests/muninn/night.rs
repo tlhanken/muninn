@@ -8,6 +8,40 @@ use crate::commands::provider;
 use crate::common::Household;
 use crate::skills::talk;
 
+#[cfg_attr(any(), bloomery("MUNINN-ARCHIVE-IMPORT-003"))]
+#[cfg_attr(any(), bloomery("MUNINN-ARCHIVE-IMPORT-004"))]
+#[test]
+fn old_notes_keep_their_day_and_are_confirmed_by_the_page() {
+    let household = Household::new();
+    let notes = household.path("notes");
+    fs::create_dir(&notes).expect("a folder");
+    let kiln = "---\ntitle: Kiln\ncreated: 2025-01-02\nupdated: 2025-03-04\n---\n# Kiln\n\nHot.\n\n## Use\n\nWait.\n";
+    fs::write(notes.join("kiln.qmd"), kiln).expect("a note");
+    fs::write(notes.join("odd.md"), "# Odd\n\nNo day.\n").expect("a note");
+    let folder = notes.to_str().expect("a path");
+    household.ok(
+        &[&["import", folder, "--source", "s_v1"], &ALL[..2]].concat(),
+        "",
+    );
+
+    let by = ["--by", "p_robin"];
+    let waiting = asked(&household, &[&["review", "notes"], &by[..]].concat());
+    let waiting = waiting["notes"].as_array().expect("a list").clone();
+    assert_eq!(waiting.len(), 2);
+    let kiln = waiting
+        .iter()
+        .find(|n| n["title"] == "Kiln")
+        .expect("a note");
+    let id = kiln["id"].as_str().expect("an ID");
+    assert!(id.starts_with("ep_20250304"), "{id}");
+    household.ok(&[&["confirm", id], &by[..]].concat(), "");
+    let left = household.ok(&[&["review", "notes"], &by[..]].concat(), "");
+    assert!(
+        left.contains("Odd, 1 parts") && left.contains("1 notes to confirm"),
+        "{left}"
+    );
+}
+
 const ALL: [&str; 4] = ["--people", "p_robin,a_muninn", "--clearance", "private"];
 
 fn asked(household: &Household, words: &[&str]) -> Value {

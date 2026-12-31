@@ -48,12 +48,13 @@ pub fn import(
             people: people.clone(),
             clearance: Level::Open,
         };
+        let written = written(&text, now);
         let entry = |(place, section): (usize, &str)| NewEntry {
             by: source.to_owned(),
             text: section.to_owned(),
             origin: Some(Origin::Imported),
             level: None,
-            at: None,
+            at: written,
             // The same section imported again is not stored again.
             key: Some(format!("{place}-{}", short_hash(section))),
         };
@@ -65,6 +66,17 @@ pub fn import(
         imported.duplicates += saved.duplicates;
     }
     Ok(imported)
+}
+
+/// When a note says that it was written. Without this, everything in it would
+/// seem to be from the day of the import.
+fn written(text: &str, now: Timestamp) -> Option<Timestamp> {
+    let page = muninn_format::Page::parse(text).ok()?;
+    let mut dates = ["updated", "date", "created"].iter().filter_map(|name| {
+        let day = page.field(name)?;
+        Timestamp::parse(&format!("{}T00:00:00Z", day.get(..10)?))
+    });
+    dates.next().map(|at| at.min(now))
 }
 
 /// Splits a page before each heading. Joined again, the parts are the page.
