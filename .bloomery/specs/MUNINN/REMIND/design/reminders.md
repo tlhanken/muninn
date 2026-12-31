@@ -11,3 +11,7 @@ It comes up in three conversations at most. One with a time stops 30 days after 
 The rule that only trusted things come up by themselves holds here too. Behind Gate, what a person says is reported by the agent and not confirmed, so a reminder from there waits until a person confirms it.
 
 Times are in UTC, and a day begins at midnight UTC.
+
+An agent chooses both the quote and the reminder, so a good quote proves nothing about other words next to it. A reminder is trusted only when its words stand in the person's message as they are. The words before them are not checked, so "don't send the keys" could become "send the keys".
+
+The number in an ID is made from the message, the text, the time and the topics. It is long, so nobody can find a second reminder with the ID of one that a person is about to confirm. Someone who joined a space later can only confirm what was saved after that.

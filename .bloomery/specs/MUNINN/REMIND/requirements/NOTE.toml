@@ -13,7 +13,7 @@ id = "MUNINN-REMIND-NOTE-002"
 title = "An agent's reminder is as trusted as the words behind it"
 manual = false
 design = "design/reminders.md"
-ears = { type = "event", trigger = "an agent saves a reminder", system = "reminder list", action = "take its trust from the first message that holds the quoted words, and refuse it when there is none" }
+ears = { type = "event", trigger = "an agent saves a reminder", system = "reminder list", action = "take its trust from the first message that holds the quoted words when that message holds the reminder too, and refuse it when there is none" }
 
 [[requirements]]
 id = "MUNINN-REMIND-NOTE-003"
@@ -28,3 +28,17 @@ title = "A reminder needs a time or a topic"
 manual = false
 design = "design/reminders.md"
 ears = { type = "unwanted_behavior", trigger = "a reminder is empty, too long, or has neither a time nor a topic", system = "reminder list", action = "refuse it" }
+
+[[requirements]]
+id = "MUNINN-REMIND-NOTE-005"
+title = "An agent's own words wait"
+manual = false
+design = "design/reminders.md"
+ears = { type = "unwanted_behavior", trigger = "an agent saves a reminder in other words than those of the message behind it", system = "reminder list", action = "keep it as the agent's and untrusted" }
+
+[[requirements]]
+id = "MUNINN-REMIND-NOTE-006"
+title = "A saved reminder is not replaced"
+manual = false
+design = "design/reminders.md"
+ears = { type = "event", trigger = "the same reminder is saved again", system = "reminder list", action = "leave the first one as it is, done or not" }

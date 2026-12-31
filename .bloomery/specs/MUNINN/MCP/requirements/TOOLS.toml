@@ -49,3 +49,10 @@ title = "Recall brings reminders"
 manual = false
 design = "design/tools.md"
 ears = { type = "event", trigger = "a program calls recall", system = "agent server", action = "add the reminders that come up now, each with its reason" }
+
+[[requirements]]
+id = "MUNINN-MCP-TOOLS-008"
+title = "Reported words can be anything the agent saw"
+manual = false
+design = "design/tools.md"
+ears = { type = "ubiquitous", system = "agent server", action = "keep every message of a client that nobody vouches for as strict as what the conversation was shown, and place no message before one that was saved earlier" }
