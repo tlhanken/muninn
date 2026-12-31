@@ -60,6 +60,25 @@ pub fn log_recall(
     write.map_err(Error::io(&path))
 }
 
+/// Records what is not a memory but was shown all the same, such as a skill.
+/// It is recorded once in each conversation.
+pub fn log_shown(
+    store: &Locked<'_>,
+    visit: &Visit,
+    shown: &[Recalled],
+    now: Timestamp,
+) -> Result<()> {
+    visit.validate(store)?;
+    let space = store.space_for(&visit.people, now)?;
+    let known = read(&space, &visit.slug())?;
+    let new: Vec<_> = shown
+        .iter()
+        .filter(|s| !known.contains(s))
+        .cloned()
+        .collect();
+    log_recall(store, visit, &new, false, now)
+}
+
 fn read_all(space: &Space, slug: &str) -> Result<String> {
     let path = space.path().join("recall").join(format!("{slug}.md"));
     if path.is_file() {

@@ -35,3 +35,10 @@ title = "Skills follow the rules for memories"
 manual = false
 design = "design/using.md"
 ears = { type = "ubiquitous", system = "skill shelf", action = "show a skill only to people who could know it when it was made and to models that may read its level" }
+
+[[requirements]]
+id = "MUNINN-SKILL-USE-006"
+title = "What an agent read in a skill stays with those who may know it"
+manual = false
+design = "design/using.md"
+ears = { type = "event", trigger = "an agent lists or opens a skill", system = "skill shelf", action = "count it as shown, so that what the agent writes later goes only to people who may know the skill" }

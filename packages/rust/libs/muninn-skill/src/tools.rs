@@ -177,7 +177,9 @@ fn list(shelf: &Shelf<'_>, list: &List, now: Timestamp) -> Result<Value> {
     let task = list.task.as_deref().unwrap_or_default();
     let limit = list.limit.unwrap_or(MOST).min(MOST);
     let (skills, _) = shelf.list(task, now)?;
-    let skills = skills.iter().take(limit).map(|(skill, fits)| {
+    let skills: Vec<_> = skills.into_iter().take(limit).collect();
+    shelf.shown(skills.iter().map(|(skill, _)| skill), now)?;
+    let skills = skills.iter().map(|(skill, fits)| {
         json!({
             "name": skill.page.name,
             "about": skill.page.description,

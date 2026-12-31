@@ -419,3 +419,39 @@ fn what_fits_the_task_comes_first() {
     let present: BTreeSet<_> = house.names(&visit, "", 20).into_iter().collect();
     assert_eq!(present.len(), 3);
 }
+
+#[cfg_attr(any(), bloomery("MUNINN-SKILL-USE-006"))]
+#[test]
+fn what_a_skill_said_is_not_told_to_those_who_join() {
+    let house = House::new();
+    house
+        .learn(&robin("one"), &draft("pump", &["close the valve"]))
+        .expect("written");
+    let two = robin("two");
+    for _ in 0..2 {
+        house.with(&two, |s| {
+            s.open("pump", true, "a_huginn", day(0)).expect("opened")
+        });
+    }
+    let log = house.skill("../recall");
+    let log = fs::read_to_string(log.join(format!("{}.md", two.slug()))).expect("a log");
+    assert_eq!(log.lines().count(), 1, "{log}");
+
+    // Sam joins the same conversation, and the agent goes on.
+    let all = visit("two", &["p_robin", "p_sam", "a_huginn"], Level::Private);
+    let entry = NewEntry {
+        by: "a_huginn".to_owned(),
+        text: "The valve comes first".to_owned(),
+        origin: Some(Origin::Agent),
+        level: None,
+        at: None,
+        key: None,
+    };
+    let home = house.home.lock().expect("a lock");
+    save(&home, &all, vec![entry], day(0)).expect("saved");
+    let shared = house
+        .folder
+        .path()
+        .join("home/spaces/a_huginn+p_robin+p_sam/episodes");
+    assert!(!shared.exists());
+}

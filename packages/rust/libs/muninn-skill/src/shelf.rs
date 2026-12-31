@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 
 use muninn_disk::{Error, Result, file, git};
 use muninn_rank::content_words;
-use muninn_store::{Locked, Space, Visit};
+use muninn_store::{Locked, Recalled, Space, Visit, log_shown};
 use muninn_transcript::Timestamp;
-use muninn_vocab::Level;
+use muninn_vocab::{Level, Trust};
 
 use crate::log::{Event, Log};
 use crate::page::Page;
@@ -179,10 +179,28 @@ impl<'a> Shelf<'a> {
     /// Loads a skill for an agent. `using` counts it as used.
     pub fn open(&self, name: &str, using: bool, by: &str, now: Timestamp) -> Result<Skill> {
         let skill = self.in_use(name)?;
+        self.shown([&skill], now)?;
         if using {
             Log::add(&skill.folder, Event::Used, by, now)?;
         }
         Ok(skill)
+    }
+
+    /// Remembers that the agent has seen these. What it writes from now on may
+    /// repeat them, so it goes only to those who may know them too.
+    pub(crate) fn shown<'s>(
+        &self,
+        skills: impl IntoIterator<Item = &'s Skill>,
+        now: Timestamp,
+    ) -> Result<()> {
+        let shown = skills.into_iter().map(|skill| Recalled {
+            space: skill.space.name().to_owned(),
+            episode: format!("skill_{}", skill.page.name),
+            number: skill.page.version,
+            level: skill.page.level,
+            trust: Trust::Untrusted,
+        });
+        log_shown(self.home, self.visit, &shown.collect::<Vec<_>>(), now)
     }
 
     /// Records how work with a skill went.

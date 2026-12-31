@@ -24,7 +24,7 @@ pub use home::{Home, Locked, Person};
 pub use import::{Imported, import};
 pub use muninn_disk::{Error, Result};
 pub use purge::{Purged, purge};
-pub use recall::{Recalled, log_recall};
+pub use recall::{Recalled, log_recall, log_shown};
 pub use save::{EPISODE_GAP, NewEntry, Saved, confirm, end, save, settle};
 pub use secret::scrub;
 pub use session::{Said, Standing, Visit, standing};
