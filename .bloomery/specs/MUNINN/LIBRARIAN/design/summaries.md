@@ -7,3 +7,5 @@ A line is as strict and as trusted as the facts the model saw with it. Facts are
 The page holds a fingerprint of the facts it was made from. When they change, it is made again. Lines that a person confirmed, forgot or corrected stay as they are.
 
 A summary is found by search and never offered by itself, because what it rests on is offered already.
+
+A page about a thing never gets a name such as `2027-01`, because the month needs it. It becomes `about-2027-01`.

@@ -76,7 +76,10 @@ fn written(text: &str, now: Timestamp) -> Option<Timestamp> {
         let day = page.field(name)?;
         Timestamp::parse(&format!("{}T00:00:00Z", day.get(..10)?))
     });
-    dates.next().map(|at| at.min(now))
+    // Members may read what was said since 1970, so an older date would hide
+    // the note from everyone.
+    let start = Timestamp::from_unix(0);
+    dates.next().filter(|at| *at >= start).map(|at| at.min(now))
 }
 
 /// Splits a page before each heading. Joined again, the parts are the page.

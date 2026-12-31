@@ -17,7 +17,11 @@ fn old_notes_keep_their_day_and_are_confirmed_by_the_page() {
     fs::create_dir(&notes).expect("a folder");
     let kiln = "---\ntitle: Kiln\ncreated: 2025-01-02\nupdated: 2025-03-04\n---\n# Kiln\n\nHot.\n\n## Use\n\nWait.\n";
     fs::write(notes.join("kiln.qmd"), kiln).expect("a note");
-    fs::write(notes.join("odd.md"), "# Odd\n\nNo day.\n").expect("a note");
+    fs::write(
+        notes.join("odd.md"),
+        "---\ndate: 0001-01-01\n---\n# Odd\n\nNo day.\n",
+    )
+    .expect("a note");
     let folder = notes.to_str().expect("a path");
     household.ok(
         &[&["import", folder, "--source", "s_v1"], &ALL[..2]].concat(),
@@ -28,6 +32,9 @@ fn old_notes_keep_their_day_and_are_confirmed_by_the_page() {
     let waiting = asked(&household, &[&["review", "notes"], &by[..]].concat());
     let waiting = waiting["notes"].as_array().expect("a list").clone();
     assert_eq!(waiting.len(), 2);
+    // Nobody could find a note from before 1970.
+    let old = |n: &Value| n["id"].as_str().is_some_and(|id| id.starts_with("ep_0001"));
+    assert!(!waiting.iter().any(old), "{waiting:?}");
     let kiln = waiting
         .iter()
         .find(|n| n["title"] == "Kiln")
@@ -37,7 +44,7 @@ fn old_notes_keep_their_day_and_are_confirmed_by_the_page() {
     household.ok(&[&["confirm", id], &by[..]].concat(), "");
     let left = household.ok(&[&["review", "notes"], &by[..]].concat(), "");
     assert!(
-        left.contains("Odd, 1 parts") && left.contains("1 notes to confirm"),
+        left.contains("Odd, 2 parts") && left.contains("1 notes to confirm"),
         "{left}"
     );
 }

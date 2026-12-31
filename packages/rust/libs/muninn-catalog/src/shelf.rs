@@ -233,6 +233,13 @@ impl Shelf {
         let slug: String = letters.flat_map(char::to_lowercase).take(50).collect();
         let parts: Vec<_> = slug.split('-').filter(|part| !part.is_empty()).collect();
         let slug = parts.join("-");
+        // Such names belong to the pages about months and years.
+        let digits = |c: char| c.is_ascii_digit() || c == '-';
+        let slug = if slug.chars().all(digits) {
+            format!("about-{slug}")
+        } else {
+            slug
+        };
         let mut names = (2..).map(|n| format!("{slug}-{n}"));
         let mut name = slug.clone();
         while self.pages.contains_key(&name) {

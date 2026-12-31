@@ -192,8 +192,11 @@ fn a_month_that_is_over_is_summed_up() {
     let desk = Desk::new();
     let model = Standin::new();
     desk.typed(3, &JANUARY);
+    // A thing with such a name must not keep the month from its page.
+    desk.say(3, &["2027-01 is loud"], Level::Private, Origin::Tool);
     let first = desk.night(&model, 4);
-    assert_eq!((first.filed.kept, first.summed_up.len()), (5, 0));
+    assert_eq!((first.filed.kept, first.summed_up.len()), (6, 0));
+    assert_eq!(desk.facts("about-2027-01").len(), 1);
     assert_eq!(
         desk.night(&model, 31).summed_up,
         ["2027-01 in a_muninn+p_robin"]
