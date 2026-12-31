@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use muninn_disk::file;
 use muninn_format::{Fact, FactDate, Labels, Page, RelationLine};
 use muninn_store::{Error, Result, Space};
-use muninn_vocab::{Confidence, Flag, PageType, Trust, Via};
+use muninn_vocab::{Confidence, Flag, Keep, PageType, Trust, Via};
 
 use crate::Problem;
 use crate::compare::{Likeness, Pair, Verdict};
@@ -42,6 +42,7 @@ impl Shelf {
         let only_here = |labels: &Labels| {
             labels.conf != Confidence::Confirmed
                 && labels.flag != Some(Flag::Suppressed)
+                && labels.keep.is_none()
                 && labels.ev.iter().all(|e| e.starts_with(&start))
         };
         for (name, page) in &mut self.pages {
@@ -56,14 +57,7 @@ impl Shelf {
                 self.changed.insert(name.clone());
             }
             // What such a fact had replaced is true again.
-            for fact in facts_replaced_by(page, &gone) {
-                let mut labels = fact.labels().clone();
-                (labels.until, labels.replaced_by) = (None, None);
-                page.remove(fact.id());
-                if let Ok(fact) = Fact::new(fact.id(), fact.statement(), labels) {
-                    page.add_fact(&fact);
-                }
-            }
+            bring_back(page, &gone);
         }
     }
 
@@ -268,6 +262,79 @@ impl Shelf {
         facts.find(|fact| fact.id() == id)
     }
 
+    /// Files a kept fact on the page of the person who said it, in the place of
+    /// another if need be, and returns its ID. One that says the same gains
+    /// evidence instead.
+    pub(crate) fn keep(&mut self, who: &Name, new: Fact, replaces: Option<&str>) -> Result<String> {
+        let refuse = |why: &str| Error::Refused("Unwritable", why.to_owned());
+        let name = self.page_for(who).map_err(refuse)?;
+        let page = self.pages.get_mut(&name);
+        let page = page.ok_or_else(|| refuse("the page is gone"))?;
+        let (labels, words) = (new.labels(), plain(new.statement()));
+        let mut same = facts(page).into_iter();
+        let same = same.find(|old| {
+            let of_this = |place| old.labels().ev.contains(place);
+            let undone = old.labels().flag == Some(Flag::Suppressed);
+            is_current(old.labels())
+                && plain(old.statement()) == words
+                && old.labels().trust() == labels.trust()
+                && (!undone || labels.ev.iter().any(of_this))
+        });
+        let kept = match same {
+            Some(old) if old.labels().flag == Some(Flag::Suppressed) => {
+                let message = "a person took this back after it was said".to_owned();
+                return Err(Error::Refused("TakenBack", message));
+            }
+            Some(old) => {
+                let mut merged = old.labels().clone();
+                let more = labels.ev.iter().filter(|p| !merged.ev.contains(p));
+                let more: Vec<_> = more.cloned().collect();
+                merged.ev.extend(more);
+                merged.seen = Some(labels.learned);
+                merged.keep = merged.keep.max(labels.keep);
+                merged.conf = merged.conf.max(labels.conf);
+                merged.written_level = Some(merged.level().max(labels.level()));
+                let merged = Fact::new(old.id(), old.statement(), merged);
+                merged.map_err(|e| refuse(&e.to_string()))?
+            }
+            None => new,
+        };
+        if let Some(id) = replaces.filter(|id| *id != kept.id()) {
+            let mut known = facts(page).into_iter();
+            let old = known.find(|old| old.id() == id && gives_way(old.labels(), kept.labels()));
+            let old = old.ok_or_else(|| {
+                let message = "only a listed fact that no person wrote, pinned or confirmed can \
+                               be replaced"
+                    .to_owned();
+                Error::Refused("NotReplaceable", message)
+            })?;
+            let mut ended = old.labels().clone();
+            ended.until = Some(kept.labels().seen.unwrap_or(kept.labels().learned));
+            ended.replaced_by = Some(kept.id().to_owned());
+            let ended = Fact::new(old.id(), old.statement(), ended);
+            page.remove(old.id());
+            page.add_history(&ended.map_err(|e| refuse(&e.to_string()))?);
+        }
+        page.remove(kept.id());
+        page.add_fact(&kept);
+        self.changed.insert(name);
+        Ok(kept.id().to_owned())
+    }
+
+    /// Puts back what a kept fact had replaced, because it is taken back.
+    pub(crate) fn restore_replaced(&mut self, id: &str) {
+        for (name, page) in &mut self.pages {
+            let is_it = |fact: &Fact| {
+                let undone = fact.labels().flag == Some(Flag::Suppressed);
+                fact.id() == id && fact.labels().keep.is_some() && !undone
+            };
+            if facts(page).iter().any(is_it) {
+                bring_back(page, &[id.to_owned()]);
+                self.changed.insert(name.clone());
+            }
+        }
+    }
+
     /// Puts a fact in the place of another, which goes to History.
     pub(crate) fn replace(&mut self, old: &Fact, new: &Fact) -> Result<()> {
         for (name, page) in &mut self.pages {
@@ -351,12 +418,33 @@ fn facts_replaced_by(page: &Page, ids: &[String]) -> Vec<Fact> {
     facts
 }
 
+/// Makes the facts true again that these had replaced.
+fn bring_back(page: &mut Page, ids: &[String]) {
+    for fact in facts_replaced_by(page, ids) {
+        let mut labels = fact.labels().clone();
+        (labels.until, labels.replaced_by) = (None, None);
+        page.remove(fact.id());
+        if let Ok(fact) = Fact::new(fact.id(), fact.statement(), labels) {
+            page.add_fact(&fact);
+        }
+    }
+}
+
+/// Whether an agent may put a new kept fact in the place of this one.
+fn gives_way(old: &Labels, new: &Labels) -> bool {
+    is_current(old)
+        && old.flag != Some(Flag::Suppressed)
+        && old.keep == Some(Keep::Listed)
+        && old.conf != Confidence::Confirmed
+        && old.trust() <= new.trust()
+}
+
 fn is_current(labels: &Labels) -> bool {
     labels.replaced_by.is_none()
 }
 
 /// A weaker source cannot replace a stronger one, and nothing replaces what a
-/// person has confirmed.
+/// person has confirmed or asked to keep.
 fn may_replace(new: &Item, old: &Labels) -> bool {
     const fn rank(via: Via) -> u8 {
         match via {
@@ -367,6 +455,7 @@ fn may_replace(new: &Item, old: &Labels) -> bool {
         }
     }
     old.conf != Confidence::Confirmed
+        && old.keep.is_none()
         && rank(new.via) >= rank(old.via)
         && !is_later(old.learned, new.learned)
 }
@@ -412,6 +501,7 @@ fn labels(item: &Item) -> Labels {
         ev: vec![item.evidence.clone()],
         seen: None,
         replaced_by: None,
+        keep: None,
         flag: is_claim.then_some(Flag::Claim),
     }
 }

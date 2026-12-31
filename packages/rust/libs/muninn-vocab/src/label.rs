@@ -83,6 +83,17 @@ words! {
 }
 
 words! {
+    /// Whether a fact is known from the start of every conversation. Later
+    /// values come first.
+    Keep {
+        /// While there is room.
+        Listed => "yes",
+        /// Always, because a person wrote or pinned it.
+        Pinned => "pinned",
+    }
+}
+
+words! {
     /// How a message reached Muninn.
     Origin {
         /// Typed by a person who was present.

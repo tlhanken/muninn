@@ -56,3 +56,10 @@ title = "Reported words can be anything the agent saw"
 manual = false
 design = "design/tools.md"
 ears = { type = "ubiquitous", system = "agent server", action = "keep every message of a client that nobody vouches for as strict as what the conversation was shown, and place no message before one that was saved earlier" }
+
+[[requirements]]
+id = "MUNINN-MCP-TOOLS-009"
+title = "Standing facts for the first prompt"
+manual = false
+design = "design/tools.md"
+ears = { type = "event", trigger = "a program asks for the standing facts or keeps one", system = "agent server", action = "answer with IDs that recall can leave out, say when a kept fact waits for a person, and record what was shown" }

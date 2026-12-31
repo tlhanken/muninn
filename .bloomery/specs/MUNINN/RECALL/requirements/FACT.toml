@@ -35,3 +35,10 @@ title = "What is new comes first"
 manual = false
 design = "design/fact.md"
 ears = { type = "event", trigger = "a question finds words whose fact was replaced", system = "recall", action = "put the words behind the newer fact right before them, if the people present may see that fact" }
+
+[[requirements]]
+id = "MUNINN-RECALL-FACT-006"
+title = "A short list to start with"
+manual = false
+design = "design/fact.md"
+ears = { type = "event", trigger = "a program asks for the standing facts", system = "index", action = "return the trusted kept facts about those present that they and the model may know, pinned ones first and then the last confirmed, within 1,200 bytes" }

@@ -6,7 +6,7 @@ use muninn_disk::git;
 use muninn_format::Labels;
 use muninn_store::{Error, Locked, Result, Space};
 use muninn_transcript::Timestamp;
-use muninn_vocab::{Confidence, Flag, Trust};
+use muninn_vocab::{Confidence, Flag, Keep, Trust};
 
 use crate::shelf::Shelf;
 
@@ -29,6 +29,19 @@ pub fn confirm(home: &Locked<'_>, ids: &[String], by: &str, now: Timestamp) -> R
 pub fn forget(home: &Locked<'_>, ids: &[String], by: &str, now: Timestamp) -> Result<usize> {
     relabel(home, ids, by, now, FORGET, |labels| {
         labels.flag = Some(Flag::Suppressed);
+    })
+}
+
+/// Pins facts, so that every conversation starts with them, or takes them off
+/// that list. A pinned fact is confirmed too. Returns how many there were.
+pub fn pin(home: &Locked<'_>, ids: &[String], on: bool, by: &str, now: Timestamp) -> Result<usize> {
+    relabel(home, ids, by, now, "Pin facts", |labels| {
+        if on {
+            labels.written_trust = Some(Trust::Trusted);
+            labels.conf = Confidence::Confirmed;
+            labels.flag = None;
+        }
+        labels.keep = on.then_some(Keep::Pinned);
     })
 }
 
@@ -62,6 +75,7 @@ fn relabel(
         for id in ids {
             if what == FORGET {
                 shelf.drop_summaries(id);
+                shelf.restore_replaced(id);
             }
             here += usize::from(shelf.relabel(id, &change)?);
         }

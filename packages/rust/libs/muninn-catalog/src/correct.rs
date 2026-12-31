@@ -4,7 +4,7 @@ use muninn_disk::git;
 use muninn_format::{Fact, FactDate, Labels};
 use muninn_store::{Error, Locked, NewEntry, Result, Space, Visit, end, save};
 use muninn_transcript::{Entry, Timestamp};
-use muninn_vocab::{Confidence, Flag, Level, Origin, Trust, Via};
+use muninn_vocab::{Confidence, Flag, Keep, Level, Origin, Trust, Via};
 use sha2::{Digest, Sha256};
 
 use crate::confirm::own_spaces;
@@ -118,7 +118,7 @@ fn say(
     saved.stored.into_iter().next().ok_or_else(nothing)
 }
 
-fn entry(space: &Space, place: &str) -> Result<Entry> {
+pub(crate) fn entry(space: &Space, place: &str) -> Result<Entry> {
     for path in space.transcripts()? {
         let transcript = Space::transcript(&path)?;
         let episode = transcript.page.field("id").unwrap_or_default();
@@ -158,6 +158,8 @@ fn file(
         ev,
         seen: None,
         replaced_by: None,
+        // A person wrote these words, so they stay.
+        keep: old.labels().keep.map(|_| Keep::Pinned),
         flag: None,
     };
     let fact = Fact::new(format!("f_{digest}"), text.trim(), labels);

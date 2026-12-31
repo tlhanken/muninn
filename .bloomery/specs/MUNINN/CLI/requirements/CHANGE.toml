@@ -28,3 +28,10 @@ title = "Reminders by hand"
 manual = false
 design = "design/change.md"
 ears = { type = "event", trigger = "a person saves, lists or finishes a reminder", system = "muninn command", action = "do it, and say which reminders wait for a person to confirm them" }
+
+[[requirements]]
+id = "MUNINN-CLI-CHANGE-005"
+title = "Kept facts by hand"
+manual = false
+design = "design/change.md"
+ears = { type = "event", trigger = "a person keeps, lists or pins facts", system = "muninn command", action = "do it, and show which have no room and which wait for a person to confirm them" }

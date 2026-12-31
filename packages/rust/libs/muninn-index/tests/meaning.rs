@@ -203,6 +203,7 @@ fn facts_are_found_by_meaning_too() {
         ev: vec![place],
         seen: None,
         replaced_by: None,
+        keep: None,
         flag: None,
     };
     let mut page = Page::create("n_biscuit", PageType::Thing, "Biscuit").expect("a page");

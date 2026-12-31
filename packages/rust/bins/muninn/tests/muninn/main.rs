@@ -5,6 +5,7 @@ mod check;
 mod commands;
 mod common;
 mod hook;
+mod kept;
 mod mcp;
 mod night;
 mod remind;

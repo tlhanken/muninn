@@ -1,0 +1,51 @@
+schema_version = 1
+group = "KEEP"
+
+[[requirements]]
+id = "MUNINN-CATALOG-KEEP-001"
+title = "A wish counts at once"
+manual = false
+design = "design/kept.md"
+ears = { type = "event", trigger = "an agent keeps a sentence that a person typed in the conversation", system = "cataloger", action = "file it as a fact on that person's page, marked as kept and resting on that message" }
+
+[[requirements]]
+id = "MUNINN-CATALOG-KEEP-002"
+title = "Only the person's own sentences"
+manual = false
+design = "design/kept.md"
+ears = { type = "unwanted_behavior", trigger = "the text is not whole sentences that a person typed there, or a tool or paste said it first", system = "cataloger", action = "refuse it and change nothing" }
+
+[[requirements]]
+id = "MUNINN-CATALOG-KEEP-003"
+title = "Unvouched words wait"
+manual = false
+design = "design/kept.md"
+ears = { type = "unwanted_behavior", trigger = "nobody vouches that a person typed the sentence", system = "cataloger", action = "keep it untrusted, so that no conversation starts with it until a person confirms it" }
+
+[[requirements]]
+id = "MUNINN-CATALOG-KEEP-004"
+title = "A correction takes the old one's place"
+manual = false
+design = "design/kept.md"
+ears = { type = "event", trigger = "a kept fact replaces another", system = "cataloger", action = "move the old one to History, unless a person wrote, pinned or confirmed it, and refuse then" }
+
+[[requirements]]
+id = "MUNINN-CATALOG-KEEP-005"
+title = "Taken back"
+manual = false
+design = "design/kept.md"
+ears = { type = "event", trigger = "a person forgets a kept fact", system = "cataloger", action = "make true again what it had replaced, and refuse to keep it again from the same message" }
+
+[[requirements]]
+id = "MUNINN-CATALOG-KEEP-006"
+title = "Cataloging leaves kept facts alone"
+manual = false
+design = "design/kept.md"
+ears = { type = "unwanted_behavior", trigger = "a conversation with a kept fact is cataloged, or says something else", system = "cataloger", action = "leave the kept fact in place" }
+
+[[requirements]]
+id = "MUNINN-CATALOG-KEEP-007"
+title = "Pinned by a person"
+manual = false
+design = "design/kept.md"
+ears = { type = "event", trigger = "a person writes down or pins a fact", system = "cataloger", action = "mark it as confirmed and pinned" }

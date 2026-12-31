@@ -322,6 +322,7 @@ fn check(line: &Line, shown: &[&Source], period: &str) -> Option<Fact> {
         ev,
         seen: None,
         replaced_by: None,
+        keep: None,
         flag: None,
     };
     let fact = Fact::new(format!("g_{}", &hex(&digest)[..10]), &text, labels).ok()?;

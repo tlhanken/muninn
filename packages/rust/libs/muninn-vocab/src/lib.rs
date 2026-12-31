@@ -8,7 +8,7 @@ mod page_type;
 mod relation;
 mod schema;
 
-pub use label::{Confidence, Flag, Level, Origin, Trust, Via};
+pub use label::{Confidence, Flag, Keep, Level, Origin, Trust, Via};
 pub use page_type::PageType;
 pub use relation::Relation;
 pub use schema::extraction_schema;

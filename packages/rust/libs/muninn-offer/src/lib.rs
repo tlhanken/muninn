@@ -4,6 +4,7 @@
 //! used comes up sooner, and what was offered again and again without being
 //! used comes up later. Both are worked out from the record in the files.
 
+mod kept;
 mod record;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -11,6 +12,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use muninn_index::{FactHit, Found, Index, Item, Mode, Work, log};
 use muninn_store::{Locked, Result, Visit};
 use muninn_transcript::Timestamp;
+
+pub use kept::{Kept, kept};
 
 use record::{Shown, Step, log_used, shown};
 

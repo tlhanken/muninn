@@ -11,7 +11,7 @@
 
 use std::io::{self, BufRead, Write};
 
-use muninn_index::{Found, Mode, Work};
+use muninn_index::{Found, Mode, Work, log};
 use muninn_remind::Wish;
 use muninn_skill::Caller;
 use muninn_store::{Error, NewEntry, Visit, end, save};
@@ -241,6 +241,14 @@ impl Server {
                 };
                 self.offer(&work)
             }
+            "standing_facts" => self.standing(),
+            "keep_fact" => {
+                let replaces = match params.pointer("/arguments/replaces") {
+                    None | Some(Value::Null) => None,
+                    Some(_) => Some(text("replaces")?),
+                };
+                self.keep(text("text")?, replaces)
+            }
             "note" => self.note(text("text")?),
             "remind" => self.remind(params)?,
             "finish_reminder" => {
@@ -305,6 +313,26 @@ impl Server {
         let mut answer = muninn_by_hand::offered_json(&found);
         answer["reminders"] = due.iter().map(muninn_by_hand::due_json).collect();
         Ok(answer)
+    }
+
+    fn standing(&self) -> Result<Value, Error> {
+        let home = self.memory.home.lock()?;
+        let kept = muninn_offer::kept(&self.memory.index(&home)?, &home, &self.visit)?;
+        let answer = muninn_by_hand::standing_json(&kept);
+        // They are always there, so not using one says nothing about it.
+        let shown = Found {
+            facts: kept.facts,
+            ..Found::default()
+        };
+        log(&home, &self.visit, &shown, Mode::Search, now())?;
+        Ok(answer)
+    }
+
+    fn keep(&self, text: &str, replaces: Option<&str>) -> Result<Value, Error> {
+        let home = self.memory.home.lock()?;
+        let kept = muninn_catalog::keep(&home, &self.visit, text, replaces, &self.agent, now())?;
+        let waits = kept.trust == Trust::Untrusted;
+        Ok(json!({"id": kept.id, "needs a person to confirm it": waits}))
     }
 
     fn used(&self, ids: &[String]) -> Result<Value, Error> {

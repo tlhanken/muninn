@@ -70,6 +70,7 @@ impl Desk {
             ev: vec![self.place.clone()],
             seen: None,
             replaced_by: None,
+            keep: None,
             flag: None,
         }
     }
@@ -152,6 +153,7 @@ fn what_is_known_about_those_present_is_offered() {
     };
     let old = Labels {
         replaced_by: Some("f_0".to_owned()),
+        keep: None,
         until: FactDate::parse("2026-02"),
         ..desk.labels()
     };
@@ -197,6 +199,7 @@ fn what_replaced_old_words_comes_before_them() {
     let fact = |place: &str, by: Option<&str>| Labels {
         ev: vec![place.to_owned()],
         replaced_by: by.map(str::to_owned),
+        keep: None,
         ..desk.labels()
     };
     let first = say("The gym is on Tuesdays", Level::Open);

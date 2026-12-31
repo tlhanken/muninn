@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use muninn_vocab::{Confidence, Flag, Level, Trust, Via};
+use muninn_vocab::{Confidence, Flag, Keep, Level, Trust, Via};
 
 use crate::{FactDate, LineError};
 
@@ -31,12 +31,14 @@ pub struct Labels {
     pub seen: Option<FactDate>,
     /// The ID of the fact that replaced it.
     pub replaced_by: Option<String>,
+    /// Whether every conversation starts with it.
+    pub keep: Option<Keep>,
     /// A special state.
     pub flag: Option<Flag>,
 }
 
 /// Every label, in the order it is written.
-const ORDER: [&str; 12] = [
+const ORDER: [&str; 13] = [
     "since",
     "until",
     "learned",
@@ -48,6 +50,7 @@ const ORDER: [&str; 12] = [
     "ev",
     "seen",
     "replaced_by",
+    "keep",
     "flag",
 ];
 
@@ -76,6 +79,7 @@ impl Labels {
         let ev = raw.evidence();
         let seen = raw.date("seen");
         let replaced_by = raw.id("replaced_by");
+        let keep = raw.word("keep", Keep::parse, |value| invalid("keep", value));
         let flag = raw.word("flag", Flag::parse, |value| invalid("flag", value));
 
         match (learned, by, via, conf, ev) {
@@ -92,6 +96,7 @@ impl Labels {
                     ev,
                     seen,
                     replaced_by,
+                    keep,
                     flag,
                 };
                 // An unreadable trust label has been reported already.
@@ -139,6 +144,7 @@ impl Labels {
             "ev" => Some(self.ev.join(",")),
             "seen" => self.seen.map(|d| d.to_string()),
             "replaced_by" => self.replaced_by.clone(),
+            "keep" => self.keep.map(|k| k.to_string()),
             "flag" => self.flag.map(|f| f.to_string()),
             _ => None,
         }

@@ -89,6 +89,28 @@ fn memory_tools() -> Value {
             },
         },
         {
+            "name": "standing_facts",
+            "description": "The few facts and wishes that every conversation with these people \
+    starts with. For programs that build the first prompt.",
+            "inputSchema": {"type": "object", "properties": {}},
+            "annotations": {"readOnlyHint": true},
+        },
+        {
+            "name": "keep_fact",
+            "description": "Keep a lasting fact or wish of the person, such as \"Always use \
+    metric\", so that every conversation starts with it. text is one or more whole sentences that \
+    the person typed here, word for word. replaces is the ID of a standing fact that is no longer \
+    true. Not for passwords, tasks or details of one project.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "text": {"type": "string", "maxLength": 200},
+                    "replaces": {"type": "string"},
+                },
+                "required": ["text"],
+            },
+        },
+        {
             "name": "who_knows",
             "description": "Find out whom to ask about a topic, when the memory has no answer. It \
     names only people who said that they can be asked.",

@@ -71,6 +71,7 @@ impl Desk {
             ev: vec![evidence.to_owned()],
             seen: None,
             replaced_by: None,
+            keep: None,
             flag: None,
         };
         let mut page = Page::create(id, PageType::Thing, title).expect("a page");

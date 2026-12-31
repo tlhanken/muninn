@@ -76,6 +76,7 @@ fn current_clients_need_no_handshake() {
     let names: Vec<_> = tools.iter().map(|tool| &tool["name"]).collect();
     let all = [
         "finish_reminder",
+        "keep_fact",
         "list_skills",
         "note",
         "open_skill",
@@ -85,6 +86,7 @@ fn current_clients_need_no_handshake() {
         "report_used",
         "save_messages",
         "search",
+        "standing_facts",
         "undo_skill",
         "who_knows",
         "write_skill",
@@ -190,6 +192,7 @@ fn recall_offers_what_is_trusted_and_known() {
         ev: vec![place.to_owned()],
         seen: None,
         replaced_by: None,
+        keep: None,
         flag: None,
     };
     let mut page = Page::create("p_robin", PageType::Person, "Robin").expect("a page");

@@ -19,6 +19,7 @@ fn labels() -> Labels {
         ev: vec!["ep_1#L2-3".to_owned(), "ep_2".to_owned()],
         seen: FactDate::parse("2026-11-02"),
         replaced_by: Some("f_2".to_owned()),
+        keep: None,
         flag: Flag::ALL.first().copied(),
     }
 }

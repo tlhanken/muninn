@@ -3,9 +3,9 @@ muninn-disk = { workspace = true }
 muninn-index = { workspace = true }
 muninn-store = { workspace = true }
 muninn-transcript = { workspace = true }
+muninn-vocab = { workspace = true }
 
 [dev-dependencies]
-muninn-vocab = { workspace = true }
 tempfile = { workspace = true }
 
 [lints]

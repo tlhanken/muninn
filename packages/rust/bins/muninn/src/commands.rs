@@ -151,6 +151,7 @@ fn look(args: &Args, words: &[&str]) -> Found {
         ["spaces"] => muninn_by_hand::spaces(&args.home()?)?,
         ["search" | "recall" | "show", _] | ["conversations" | "pages"] => read(args, words)?,
         ["remind", _] | ["reminders"] | ["done", _] => remind(args, words)?,
+        ["keep", _] | ["kept"] => keep(args, words)?,
         ["skills"] | ["skill", ..] => skill(args, words)?,
         _ => return Ok(None),
     };
@@ -179,6 +180,17 @@ fn remind(args: &Args, words: &[&str]) -> Outcome {
         }
         ["done", id] => muninn_by_hand::finish(&home, &visit, id, args.require("by")?, now())?,
         _ => muninn_by_hand::reminders(&home, &visit)?,
+    })
+}
+
+/// Facts that every conversation starts with.
+fn keep(args: &Args, words: &[&str]) -> Outcome {
+    let visit = args.visit(format!("keep {} {}", process::id(), now()))?;
+    let memory = args.memory()?;
+    let home = memory.home.lock()?;
+    Ok(match words {
+        ["keep", text] => muninn_by_hand::keep(&home, &visit, text, args.require("by")?, now())?,
+        _ => muninn_by_hand::kept(&memory.index(&home)?, &home, &visit)?,
     })
 }
 
@@ -236,13 +248,14 @@ fn change(args: &Args, words: &[&str], streams: &mut Streams<'_>) -> Found {
         ["remember", text] => remember(args, text, streams)?,
         ["purge"] => purge(args, streams)?,
         ["learn"] => learn(args, streams)?,
-        ["confirm" | "forget", _, ..] | ["correct", _, _] => {
+        ["confirm" | "forget" | "pin", _, ..] | ["correct", _, _] => {
             let (by, home) = (args.require("by")?, args.home()?);
             let home = home.lock()?;
             let ids = words.iter().skip(1).map(|id| (*id).to_owned());
             let ids: Vec<_> = ids.collect();
             match words {
                 ["correct", id, text] => muninn_by_hand::correct(&home, id, text, by, now())?,
+                ["pin", ..] => muninn_by_hand::pin(&home, &ids, !args.has("off"), by, now())?,
                 ["forget", ..] => muninn_by_hand::forget(&home, &ids, by, now())?,
                 _ => muninn_by_hand::confirm(&home, ids, by, now())?,
             }

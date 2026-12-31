@@ -53,6 +53,12 @@ Change. --by is taken at its word.
   forget ID... --by ID                 No longer find or offer these facts
   purge --by ID                        Remove a leaked secret, read from standard input
 
+Kept facts. Every conversation starts with them, as far as 1,200 bytes go.
+  keep TEXT --by ID --people ID,ID     Always start with this. `forget` takes it back
+  kept --people ID,ID [--clearance LEVEL]
+                                       List them, what has no room, and what waits for you
+  pin ID... --by ID [--off]            Put facts first in that list, or take them off it
+
 Reminders. They come up in what an agent is offered.
   remind TEXT --by ID --people ID,ID [--due DAY] [--about TOPIC,TOPIC]
                                        Bring this up from a day or a time in UTC, such as

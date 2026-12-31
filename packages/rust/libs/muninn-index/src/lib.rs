@@ -28,7 +28,7 @@ pub use recommend::{Item, Recommended, Work};
 
 const FILE: &str = "index.sqlite";
 /// Raise this when a table changes. An index with another number is rebuilt.
-const VERSION: i64 = 5;
+const VERSION: i64 = 6;
 
 const TABLES: &str = "
 CREATE TABLE file (
@@ -48,7 +48,7 @@ CREATE TABLE fact (
   name TEXT NOT NULL, about TEXT NOT NULL, title TEXT NOT NULL, text TEXT NOT NULL,
   since TEXT, until TEXT, conf INTEGER NOT NULL, at INTEGER NOT NULL, level INTEGER NOT NULL,
   trust INTEGER NOT NULL, digest BLOB NOT NULL, doc TEXT NOT NULL,
-  names TEXT NOT NULL, target TEXT
+  names TEXT NOT NULL, target TEXT, keep INTEGER NOT NULL, confirmed TEXT NOT NULL
 );
 CREATE INDEX fact_about ON fact (about);
 CREATE INDEX fact_doc ON fact (doc);

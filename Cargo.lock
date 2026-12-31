@@ -1525,6 +1525,7 @@ name = "muninn-agent"
 version = "0.1.0"
 dependencies = [
  "muninn-by-hand",
+ "muninn-catalog",
  "muninn-disk",
  "muninn-index",
  "muninn-meaning",
@@ -1564,6 +1565,7 @@ dependencies = [
  "muninn-disk",
  "muninn-format",
  "muninn-model",
+ "muninn-skill",
  "muninn-store",
  "muninn-transcript",
  "muninn-vocab",

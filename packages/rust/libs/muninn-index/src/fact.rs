@@ -15,6 +15,9 @@ use crate::{Index, Mode, sql};
 /// How many letters may be offered about the people present.
 const PROFILE: usize = 1600;
 
+/// How the index writes that a fact is pinned. Every other kept one is 1.
+const PINNED: u8 = 2;
+
 /// A fact or relation that was found.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FactHit {
@@ -40,6 +43,10 @@ pub struct FactHit {
     pub level: Level,
     /// Whether it is trusted.
     pub trust: Trust,
+    /// Whether every conversation starts with it, room or not.
+    pub pinned: bool,
+    /// The day it was last heard or confirmed.
+    pub confirmed: String,
     /// The entries it rests on, as `EPISODE#m_NUMBER`.
     pub evidence: Vec<String>,
 }
@@ -151,7 +158,8 @@ impl Index<'_> {
         values.push(Value::Integer(i64::try_from(limit).unwrap_or(i64::MAX)));
         let query = format!(
             "SELECT entry.id, entry.name, entry.space, entry.path, entry.line, entry.title,
-                    entry.text, entry.since, entry.until, entry.conf, entry.level, entry.trust
+                    entry.text, entry.since, entry.until, entry.conf, entry.level, entry.trust,
+                    entry.keep, entry.confirmed
              FROM fact AS entry {join}
              WHERE {condition} AND {} ORDER BY {order}, entry.id LIMIT ?",
             access.condition
@@ -192,6 +200,8 @@ fn fact(row: &Row<'_>) -> rusqlite::Result<(i64, FactHit)> {
         confidence: Confidence::numbered(conf, Confidence::Low),
         level: Level::numbered(level, Level::KeepLocal),
         trust: Trust::numbered(trust, Trust::Untrusted),
+        pinned: row.get::<_, u8>(12)? == PINNED,
+        confirmed: row.get(13)?,
         evidence: Vec::new(),
     };
     Ok((row.get(0)?, hit))
@@ -265,11 +275,7 @@ impl Place<'_> {
             } else {
                 start.min(at)
             };
-            level = level.max(
-                *Level::ALL
-                    .get(usize::from(said))
-                    .unwrap_or(&Level::KeepLocal),
-            );
+            level = level.max(Level::numbered(said, Level::KeepLocal));
             evidence.push(entry);
         }
         Ok((evidence, at, level))
@@ -327,8 +333,9 @@ impl Place<'_> {
         names.extend(self.page.aliases());
         let insert = "INSERT INTO fact
             (path, space, line, name, about, title, text, since, until, conf, at, level, trust, digest,
-             doc, names, target)
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)";
+             doc, names, target, keep, confirmed)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
+                    ?18, ?19)";
         let values = params![
             self.path,
             self.space,
@@ -347,6 +354,8 @@ impl Place<'_> {
             file_name(&format!("{}:{id}", self.path)),
             names.join("\n").to_lowercase(),
             target,
+            labels.keep.map_or(0, |keep| 1 + keep as i64),
+            labels.seen.unwrap_or(labels.learned).to_string(),
         ];
         connection.execute(insert, values).map_err(sql)?;
         let fact = connection.last_insert_rowid();
