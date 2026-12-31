@@ -248,6 +248,10 @@ impl Server {
                 });
                 finished.map(|note| json!({"finished": note.id}))
             }
+            "who_knows" => {
+                let found = muninn_by_hand::who_knows(&self.memory.home, text("topic")?);
+                found.map(|told| told.json)
+            }
             "report_used" => self.used(&texts(params, "ids")?),
             _ => self.skill(name, params)?,
         };

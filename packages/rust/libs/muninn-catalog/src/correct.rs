@@ -44,6 +44,7 @@ pub fn correct(
         let said = entry(&space, &place)?.text;
         let new = file(&old, &said, by, level, place, now)?;
         let name = new.id().to_owned();
+        shelf.drop_summaries(id);
         shelf.replace(&old, &new)?;
         shelf.write()?;
         let message = format!("Correct {id}\n\nActor: {by}");

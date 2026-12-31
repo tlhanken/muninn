@@ -162,6 +162,24 @@ impl Page {
         true
     }
 
+    /// Sets the other names for this page. Only that field changes.
+    pub fn set_aliases(&mut self, names: &[String]) {
+        let quote = |name: &String| name.replace('\\', "\\\\").replace('"', "\\\"");
+        let names: Vec<_> = names.iter().map(|n| format!("\"{}\"", quote(n))).collect();
+        let newline = self.lines.first().map_or("\n", |l| ending(l)).to_owned();
+        let line = format!("aliases: [{}]{newline}", names.join(", "));
+        let end = self.body.saturating_sub(1);
+        let from = self.field_line("aliases").map_or(end, |line| line - 1);
+        // A list with one name a line takes more lines.
+        let more = self.lines.iter().take(end).skip(from + 1);
+        let more = more.take_while(|l| l.starts_with([' ', '\t', '-'])).count();
+        let old = if from < end { more + 1 } else { 0 };
+        self.lines.splice(from..from + old, [line]);
+        self.body = self.body + 1 - old;
+        let inside = self.lines.iter().take(self.body - 1).skip(1);
+        self.header = Header::read(inside.map(|l| content(l)), 2);
+    }
+
     /// Adds a fact at the end of Facts.
     pub fn add_fact(&mut self, fact: &Fact) {
         self.add(FACTS, fact);

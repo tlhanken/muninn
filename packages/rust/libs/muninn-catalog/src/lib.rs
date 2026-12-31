@@ -19,8 +19,9 @@ use muninn_model::{Ask, Model};
 use muninn_store::{Error, Home, Locked, Person, Result, Space};
 use muninn_transcript::Timestamp;
 
-pub use confirm::{confirm, forget};
+pub use confirm::{confirm, forget, own_spaces};
 pub use correct::correct;
+pub use extract::{numbers, plain};
 pub use spending::{dollars, spent};
 
 use extract::Batch;
@@ -76,12 +77,7 @@ pub fn catalog(home: &Home, model: &dyn Model, limit: usize, now: Timestamp) -> 
     let mut summary = Summary::default();
     let waiting = waiting(&home.lock()?)?;
     for episode in waiting.into_iter().take(limit) {
-        let mut asker = Asker {
-            home,
-            model,
-            now,
-            cost: 0,
-        };
+        let mut asker = Asker::new(home, model, now);
         let result = one(&mut asker, &episode, &mut summary);
         summary.cost += asker.cost;
         match result {
@@ -120,15 +116,28 @@ fn waiting(home: &Locked<'_>) -> Result<Vec<Waiting>> {
 }
 
 /// Asks a model and keeps to the daily limit.
-struct Asker<'a> {
+pub struct Asker<'a> {
     home: &'a Home,
-    model: &'a dyn Model,
+    /// The model.
+    pub model: &'a dyn Model,
     now: Timestamp,
-    cost: u64,
+    /// What it has cost so far, in millionths of a dollar.
+    pub cost: u64,
 }
 
-impl Asker<'_> {
-    fn ask(&mut self, ask: &Ask<'_>) -> Result<serde_json::Value> {
+impl<'a> Asker<'a> {
+    /// Starts at no cost.
+    pub fn new(home: &'a Home, model: &'a dyn Model, now: Timestamp) -> Self {
+        Self {
+            home,
+            model,
+            now,
+            cost: 0,
+        }
+    }
+
+    /// Asks one question. The home must not be locked.
+    pub fn ask(&mut self, ask: &Ask<'_>) -> Result<serde_json::Value> {
         spending::allow(&self.home.lock()?, self.model, self.now)?;
         let reply = self.model.ask(ask)?;
         spending::record(&self.home.lock()?, self.model, &reply, self.now)?;

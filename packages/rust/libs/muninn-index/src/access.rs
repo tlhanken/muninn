@@ -60,7 +60,8 @@ pub fn access(home: &Home, visit: &Visit, table: Table, mode: Mode) -> Result<Ac
         condition.push_str(match table {
             Table::Entries => " AND entry.trust = ? AND entry.session <> ?",
             Table::Facts => {
-                " AND entry.trust = ? AND NOT EXISTS (
+                // What a summary rests on is offered already.
+                " AND entry.name NOT GLOB 'g_*' AND entry.trust = ? AND NOT EXISTS (
                    SELECT 1 FROM evidence JOIN entry AS said ON said.id = evidence.entry
                    WHERE evidence.fact = entry.id AND said.session = ?)"
             }

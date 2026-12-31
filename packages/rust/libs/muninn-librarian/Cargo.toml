@@ -1,0 +1,25 @@
+[dependencies]
+muninn-catalog = { workspace = true }
+muninn-disk = { workspace = true }
+muninn-format = { workspace = true }
+muninn-model = { workspace = true }
+muninn-rank = { workspace = true }
+muninn-store = { workspace = true }
+muninn-transcript = { workspace = true }
+muninn-vocab = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
+[lints]
+workspace = true
+
+[package]
+description = "Sums up months and proposes merges, every night"
+edition.workspace = true
+license.workspace = true
+name = "muninn-librarian"
+version.workspace = true

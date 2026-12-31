@@ -10,6 +10,8 @@ use muninn_vocab::{Confidence, Flag, Trust};
 
 use crate::shelf::Shelf;
 
+const FORGET: &str = "Forget facts";
+
 /// Marks facts and relations as confirmed. Only a member of their space can.
 /// Returns how many there were.
 pub fn confirm(home: &Locked<'_>, ids: &[String], by: &str, now: Timestamp) -> Result<usize> {
@@ -25,14 +27,14 @@ pub fn confirm(home: &Locked<'_>, ids: &[String], by: &str, now: Timestamp) -> R
 /// being filed again. Confirming it brings it back. Returns how many there
 /// were.
 pub fn forget(home: &Locked<'_>, ids: &[String], by: &str, now: Timestamp) -> Result<usize> {
-    relabel(home, ids, by, now, "Forget facts", |labels| {
+    relabel(home, ids, by, now, FORGET, |labels| {
         labels.flag = Some(Flag::Suppressed);
     })
 }
 
 /// The spaces that someone may change: those they have been in from the start.
 /// Someone who joined later may not know what they are deciding about.
-pub(crate) fn own_spaces(home: &Locked<'_>, by: &str) -> Result<Vec<Space>> {
+pub fn own_spaces(home: &Locked<'_>, by: &str) -> Result<Vec<Space>> {
     let known = home.people()?.iter().any(|person| person.id == by);
     if !known || !by.starts_with("p_") {
         let message = "only a registered person can decide about a fact".to_owned();
@@ -58,6 +60,9 @@ fn relabel(
         let mut shelf = Shelf::open(&space)?;
         let mut here = 0;
         for id in ids {
+            if what == FORGET {
+                shelf.drop_summaries(id);
+            }
             here += usize::from(shelf.relabel(id, &change)?);
         }
         if here > 0 {

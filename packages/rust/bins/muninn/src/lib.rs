@@ -75,6 +75,14 @@ Skills. --people and --by work as above.
                                        add your own. These four need --by ID.
   tidy                                 Put away skills nobody used for 30 days
 
+Librarian. Run `night` once a day.
+  night [--model FILE]                 File what is waiting, sum up months that are over, look
+                                       for pages about the same thing, put away unused skills
+  review --by ID                       What only you can decide. Then: review accept ID, review
+                                       refuse ID, or review undo ID to take a merge apart
+  known-for TOPIC --by ID [--off]      Let others be told to ask you about this
+  who-knows TOPIC                      Who said that they can be asked
+
 Agents and models
   catalog [--limit N] [--model FILE] [--again EPISODE]
                                        File facts from closed conversations with a model

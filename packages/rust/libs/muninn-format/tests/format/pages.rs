@@ -170,3 +170,24 @@ fn aliases_are_read_in_both_yaml_forms() {
         assert_eq!(page(&format!("---\n{aliases}\n---\n")).aliases(), expected);
     }
 }
+
+#[test]
+fn other_names_change_and_nothing_else_does() {
+    let names = ["The \"old\" pump".to_owned(), "a, b".to_owned()];
+    let line = "aliases: [\"The \\\"old\\\" pump\", \"a, b\"]\n";
+    for old in ["", "aliases: [x]\n", "aliases:\n  - x\n- y\n"] {
+        let text = |aliases: &str| {
+            format!("---\nid: n_a\nformat: 1\n{aliases}type: thing\ntitle: A\n---\n\n# A\n")
+        };
+        let mut page = Page::parse(&text(old)).expect("a page");
+        page.set_aliases(&names);
+        assert_eq!(page.aliases(), names);
+        assert_eq!(page.field("title").as_deref(), Some("A"));
+        let same = page.to_string().replace(line, "") == text("");
+        assert!(same, "{page}");
+        assert_eq!(
+            Page::parse(&page.to_string()).expect("a page").aliases(),
+            names
+        );
+    }
+}

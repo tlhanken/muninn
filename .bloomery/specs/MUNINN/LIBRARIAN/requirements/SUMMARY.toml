@@ -1,0 +1,30 @@
+schema_version = 1
+group = "SUMMARY"
+
+[[requirements]]
+id = "MUNINN-LIBRARIAN-SUMMARY-001"
+title = "Months and years are summed up when they are over"
+manual = false
+design = "design/summaries.md"
+ears = { type = "event", trigger = "a month or year is over, or its facts have changed since it was summed up", system = "librarian", action = "write a page with a few lines about it" }
+
+[[requirements]]
+id = "MUNINN-LIBRARIAN-SUMMARY-002"
+title = "Every line rests on facts"
+manual = false
+design = "design/summaries.md"
+ears = { type = "unwanted_behavior", trigger = "a line names no fact, one that was not shown, or a number that is not in its facts", system = "librarian", action = "leave the line out" }
+
+[[requirements]]
+id = "MUNINN-LIBRARIAN-SUMMARY-003"
+title = "Summaries never mix readers"
+manual = false
+design = "design/summaries.md"
+ears = { type = "ubiquitous", system = "librarian", action = "sum up only facts together that the same people and models may see and that are equally trusted" }
+
+[[requirements]]
+id = "MUNINN-LIBRARIAN-SUMMARY-004"
+title = "What is forgotten leaves the summary"
+manual = false
+design = "design/summaries.md"
+ears = { type = "event", trigger = "a fact is forgotten or corrected", system = "librarian", action = "take out the lines that share evidence with it, and sum up again the next night without it" }

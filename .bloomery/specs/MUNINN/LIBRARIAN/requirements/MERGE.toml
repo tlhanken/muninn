@@ -1,0 +1,23 @@
+schema_version = 1
+group = "MERGE"
+
+[[requirements]]
+id = "MUNINN-LIBRARIAN-MERGE-001"
+title = "A person decides about a merge"
+manual = false
+design = "design/merges.md"
+ears = { type = "event", trigger = "two names are alike and a model finds nothing that tells the pages apart", system = "librarian", action = "write a proposal and leave the pages as they are" }
+
+[[requirements]]
+id = "MUNINN-LIBRARIAN-MERGE-002"
+title = "A merge can be undone"
+manual = false
+design = "design/merges.md"
+ears = { type = "event", trigger = "a person undoes a merge", system = "librarian", action = "make two pages again, each with its own facts as they are now" }
+
+[[requirements]]
+id = "MUNINN-LIBRARIAN-MERGE-003"
+title = "Nobody is asked twice"
+manual = false
+design = "design/merges.md"
+ears = { type = "event", trigger = "a person refuses or undoes a merge", system = "librarian", action = "never propose it again" }

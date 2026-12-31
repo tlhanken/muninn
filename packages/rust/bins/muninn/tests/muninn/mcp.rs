@@ -86,6 +86,7 @@ fn current_clients_need_no_handshake() {
         "save_messages",
         "search",
         "undo_skill",
+        "who_knows",
         "write_skill",
     ];
     assert_eq!(names, all);

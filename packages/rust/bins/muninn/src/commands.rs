@@ -300,6 +300,8 @@ fn look_after(args: &Args, words: &[&str]) -> Found {
             store::restore(Path::new(backup), Path::new(folder))?;
             done(format!("restored to {folder}"))
         }
+        ["night"] => night(args)?,
+        ["review", ..] | ["known-for" | "who-knows", _] => librarian(args, words)?,
         ["ready"] => ready(args)?,
         _ => return Ok(None),
     };
@@ -357,6 +359,53 @@ fn import(args: &Args, folder: &Path) -> Outcome {
     let json =
         json!({"files": files, "stored": stored, "duplicates": duplicates, "skipped": skipped});
     Ok(Told::new(text, json))
+}
+
+/// Everything that is done once a day.
+fn night(args: &Args) -> Outcome {
+    let home = args.home()?;
+    let settings = home.root().join("registry/model.toml");
+    store::settle(&home.lock()?, now())?;
+    let unused = muninn_by_hand::tidy(&home.lock()?, now())?;
+    if args.option("model").is_none() && !settings.exists() {
+        let text = format!(
+            "{}no model is set up, so nothing else was done\n",
+            unused.text
+        );
+        return Ok(Told::new(
+            text,
+            json!({"put away": unused.json["put away"], "model": null}),
+        ));
+    }
+    let model = args.model(&settings)?;
+    let done = muninn_librarian::night(&home, &model, now())?;
+    let mut told = muninn_by_hand::night(&done);
+    told.text.insert_str(0, &unused.text);
+    told.json["put away"] = unused.json["put away"].clone();
+    Ok(told)
+}
+
+fn librarian(args: &Args, words: &[&str]) -> Outcome {
+    let home = args.home()?;
+    if let ["who-knows", topic] = words {
+        return Ok(muninn_by_hand::who_knows(&home, topic)?);
+    }
+    let by = args.require("by")?;
+    let home = home.lock()?;
+    Ok(match words {
+        ["review"] => muninn_by_hand::review(&home, by)?,
+        ["review", what @ ("accept" | "refuse" | "undo"), id] => {
+            muninn_by_hand::decide(&home, what, id, by, now())?
+        }
+        ["known-for", topic] => {
+            muninn_by_hand::known_for(&home, topic, by, !args.has("off"), now())?
+        }
+        _ => {
+            return Err(Failure::Usage(
+                "review accept ID, refuse ID or undo ID".to_owned(),
+            ));
+        }
+    })
 }
 
 /// Files facts from closed conversations.

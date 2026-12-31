@@ -32,7 +32,7 @@ const VALUES: &[&str] = &[
     "about",
 ];
 /// Options that stand alone.
-const SWITCHES: &[&str] = &["gate", "json", "help", "version", "vouch"];
+const SWITCHES: &[&str] = &["gate", "json", "help", "version", "vouch", "off"];
 
 /// A command line, split into words and options.
 #[derive(Debug, Default)]

@@ -281,6 +281,24 @@ impl Shelf {
         Ok(())
     }
 
+    /// Takes out the summaries that share evidence with a fact, because they
+    /// may repeat it. The librarian writes new ones.
+    pub(crate) fn drop_summaries(&mut self, id: &str) {
+        let Some(fact) = self.find(id) else { return };
+        let ev = &fact.labels().ev;
+        for (name, page) in &mut self.pages {
+            for summary in facts(page) {
+                let (labels, is_it) = (summary.labels(), summary.id() == id);
+                let shares = labels.ev.iter().any(|place| ev.contains(place));
+                let settled = labels.conf == Confidence::Confirmed || labels.flag.is_some();
+                if summary.id().starts_with("g_") && shares && !settled && !is_it {
+                    page.remove(summary.id());
+                    self.changed.insert(name.clone());
+                }
+            }
+        }
+    }
+
     /// Changes the labels of a fact or relation, wherever it is.
     pub(crate) fn relabel(&mut self, id: &str, change: impl Fn(&mut Labels)) -> Result<bool> {
         for (name, page) in &mut self.pages {

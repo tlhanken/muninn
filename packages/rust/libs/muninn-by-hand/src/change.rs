@@ -8,7 +8,7 @@ use crate::told::Told;
 
 /// Entries and facts have different IDs.
 fn is_fact(id: &str) -> bool {
-    id.starts_with("f_") || id.starts_with("r_")
+    ["f_", "r_", "g_"].iter().any(|start| id.starts_with(start))
 }
 
 /// Saves something as a conversation of its own.

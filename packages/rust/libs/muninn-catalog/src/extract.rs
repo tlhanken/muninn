@@ -332,7 +332,7 @@ impl Names<'_> {
 }
 
 /// A name without case, spaces and punctuation.
-pub(crate) fn plain(name: &str) -> String {
+pub fn plain(name: &str) -> String {
     let letters = name.chars().filter(|c| c.is_alphanumeric());
     letters.flat_map(char::to_lowercase).collect()
 }
@@ -359,7 +359,8 @@ fn numbers_are_known(
     numbers(statement).all(|number| known.contains(&number))
 }
 
-fn numbers(text: &str) -> impl Iterator<Item = &str> {
+/// The numbers in a text, without leading zeros.
+pub fn numbers(text: &str) -> impl Iterator<Item = &str> {
     let parts = text.split(|c: char| !c.is_ascii_digit());
     let parts = parts.filter(|part| !part.is_empty());
     parts.map(|part| part.trim_start_matches('0'))

@@ -174,7 +174,7 @@ fn mistakes_are_explained() {
 
 /// Answers one request after another as a model provider would, and returns
 /// what was sent.
-fn provider(answers: Vec<Value>) -> (String, JoinHandle<Vec<String>>) {
+pub fn provider(answers: Vec<Value>) -> (String, JoinHandle<Vec<String>>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("a port");
     let address = format!("http://{}/v1", listener.local_addr().expect("an address"));
     let serve = move |answer: Value| {

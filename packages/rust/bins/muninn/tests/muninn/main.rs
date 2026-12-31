@@ -6,6 +6,7 @@ mod commands;
 mod common;
 mod hook;
 mod mcp;
+mod night;
 mod remind;
 mod serve;
 mod skills;

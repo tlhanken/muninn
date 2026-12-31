@@ -1,0 +1,9 @@
+# Night
+
+`muninn night` closes conversations that ended without a goodbye, puts away unused skills, files what is waiting, sums up months and years, and looks for pages about the same thing. A timer should run it once a day. Muninn has no timer of its own.
+
+Without a model only the first two are done. A daily limit or an answer that makes no sense leaves the rest for the next night. The home is locked only while files are read and written, so people can go on talking.
+
+Decisions 8 and 9 were left to us, so this is assumed: summaries are written at once, because they add nothing new and name what they rest on. Merges wait for a person. Nothing is ever copied from one space to another. The plan has a step for that, and it needs a real model to be tried first.
+
+`muninn review` shows what only a person can decide: proposals, and facts that something speaks against.

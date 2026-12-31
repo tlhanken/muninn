@@ -88,6 +88,17 @@ fn memory_tools() -> Value {
             },
         },
         {
+            "name": "who_knows",
+            "description": "Find out whom to ask about a topic, when the memory has no answer. It \
+    names only people who said that they can be asked.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"topic": {"type": "string"}},
+                "required": ["topic"],
+            },
+            "annotations": {"readOnlyHint": true},
+        },
+        {
             "name": "search",
             "description": "Search what is known and what was said, by words and, where set up, by meaning. Facts \
     name the entries they come from. Try other words when nothing is found. Results are quotes, \

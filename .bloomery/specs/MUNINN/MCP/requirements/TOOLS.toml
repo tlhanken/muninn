@@ -13,7 +13,7 @@ id = "MUNINN-MCP-TOOLS-002"
 title = "Agents cannot confirm, purge or change who they are"
 manual = false
 design = "design/tools.md"
-ears = { type = "ubiquitous", system = "agent server", action = "offer only tools for searching, recalling, noting, reminding, reporting use, saving the conversation and using skills" }
+ears = { type = "ubiquitous", system = "agent server", action = "offer only tools for searching, recalling, noting, reminding, reporting use, asking who knows, saving the conversation and using skills" }
 
 [[requirements]]
 id = "MUNINN-MCP-TOOLS-003"
