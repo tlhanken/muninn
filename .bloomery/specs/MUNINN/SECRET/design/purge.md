@@ -6,3 +6,5 @@ This is the only case where Muninn destroys anything.
 - Fingerprints are made again, because an old one could be used to test guesses.
 - Backups that Muninn made are replaced. A purge names every place that it cannot reach, such as a Git remote.
 - Deleted files can remain on the disk until they are overwritten, which is one more reason to encrypt it.
+- A header writes `"` and `\` with a `\` before them, and some places put a text on one line. The secret is found in these forms too. Words that a model wrote about it in another way are not.
+- The name of a page can come from its title. A purge does not rename files, because others point to them, but it names those that need it.

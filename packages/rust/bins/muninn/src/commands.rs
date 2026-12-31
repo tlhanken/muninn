@@ -112,6 +112,7 @@ fn agent(args: &Args, streams: &mut Streams<'_>) -> Result<u8, Failure> {
         visit,
         agent,
         vouched: args.has("vouch"),
+        sandboxed: false,
     };
     match server.talk(streams.input, streams.out) {
         Ok(()) => Ok(0),
@@ -171,10 +172,11 @@ fn skill(args: &Args, words: &[&str]) -> Outcome {
             skills.add(Path::new(file), level, by()?)?
         }
         ["skill", "undo", name, version] => skills.undo(name, number(version)?, by()?)?,
+        ["skill", "confirm", name, version] => skills.confirm(name, number(version)?, by()?)?,
         ["skill", "keep", name] => skills.keep(name, by()?)?,
         ["skill", "restore", name] => skills.restore(name, by()?)?,
         _ => {
-            let message = "a skill can be shown, added, undone, kept or restored";
+            let message = "a skill can be shown, added, undone, confirmed, kept or restored";
             return Err(Failure::Usage(message.to_owned()));
         }
     })

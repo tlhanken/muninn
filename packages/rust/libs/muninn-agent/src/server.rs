@@ -112,6 +112,8 @@ pub struct Server {
     pub agent: String,
     /// Whether to believe the client when it says who typed something.
     pub vouched: bool,
+    /// Whether the agent is in a sandbox and came through Gate.
+    pub sandboxed: bool,
 }
 
 impl Server {
@@ -263,6 +265,7 @@ impl Server {
             visit: &self.visit,
             agent: &self.agent,
             vouched: self.vouched,
+            sandboxed: self.sandboxed,
         };
         let arguments = params.get("arguments").unwrap_or(&Value::Null);
         let answer = muninn_skill::call(&home, &caller, (tool, arguments), now());

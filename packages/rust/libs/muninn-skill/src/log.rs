@@ -29,6 +29,8 @@ pub(crate) enum Event {
     Restored,
     /// A person wants it kept, used or not.
     Kept,
+    /// A person lets agents outside the sandbox use a version.
+    Confirmed(u32),
 }
 
 impl Event {
@@ -41,7 +43,15 @@ impl Event {
             "archived" => Self::Archived,
             "restored" => Self::Restored,
             "kept" => Self::Kept,
-            _ => Self::Undone(text.strip_prefix("undone:")?.parse().ok()?),
+            _ => {
+                let (word, version) = text.split_once(':')?;
+                let version = version.parse().ok()?;
+                match word {
+                    "undone" => Self::Undone(version),
+                    "confirmed" => Self::Confirmed(version),
+                    _ => return None,
+                }
+            }
         })
     }
 
@@ -55,6 +65,7 @@ impl Event {
             Self::Archived => "archived".to_owned(),
             Self::Restored => "restored".to_owned(),
             Self::Kept => "kept".to_owned(),
+            Self::Confirmed(version) => format!("confirmed:{version}"),
         }
     }
 }

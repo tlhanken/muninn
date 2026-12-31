@@ -42,3 +42,10 @@ title = "Without that promise, a person's words stay unconfirmed"
 manual = false
 design = "design/tools.md"
 ears = { type = "unwanted_behavior", trigger = "a client without that promise, or one behind Gate, says that a person typed something", system = "agent server", action = "save it as reported and untrusted" }
+
+[[requirements]]
+id = "MUNINN-MCP-TOOLS-008"
+title = "Reported words can be anything the agent saw"
+manual = false
+design = "design/tools.md"
+ears = { type = "ubiquitous", system = "agent server", action = "keep every message of a client that nobody vouches for as strict as what the conversation was shown, and place no message before one that was saved earlier" }

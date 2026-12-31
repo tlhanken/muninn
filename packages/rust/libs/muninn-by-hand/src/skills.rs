@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 use std::path::Path;
 
-use muninn_skill::{Draft, Page, Shelf, Skill};
+use muninn_skill::{Draft, Page, Shelf, Side, Skill};
 use muninn_store::{Error, Locked, Result, Visit};
 use muninn_transcript::Timestamp;
 use muninn_vocab::Level;
@@ -21,7 +21,7 @@ pub struct Skills<'a> {
 impl<'a> Skills<'a> {
     /// The skills that these people may see.
     pub fn new(home: &'a Locked<'a>, visit: &'a Visit, now: Timestamp) -> Self {
-        let shelf = Shelf::new(home, visit);
+        let shelf = Shelf::new(home, visit, Side::Person);
         Self { shelf, now }
     }
 
@@ -31,10 +31,15 @@ impl<'a> Skills<'a> {
         let mut text = String::new();
         for (skill, _) in &skills {
             let stale = if skill.stale(self.now) { ", stale" } else { "" };
+            let trust = if skill.trusted() {
+                ""
+            } else {
+                ", only in the sandbox"
+            };
             let page = &skill.page;
             let _ = writeln!(
                 text,
-                "{}  {}\n    version {} by {}, used {} times, failed {}{stale}",
+                "{}  {}\n    version {} by {}, used {} times, failed {}{stale}{trust}",
                 page.name,
                 page.description,
                 page.version,
@@ -112,6 +117,13 @@ impl<'a> Skills<'a> {
         Ok(Told::new(text, json!({"name": name, "version": before})))
     }
 
+    /// Lets agents outside the sandbox use this version.
+    pub fn confirm(&self, name: &str, version: u32, by: &str) -> Result<Told> {
+        self.shelf.confirm(name, version, by, self.now)?;
+        let text = format!("agents outside the sandbox use version {version} of {name} too\n");
+        Ok(Told::new(text, json!({"name": name, "version": version})))
+    }
+
     /// Never puts a skill away.
     pub fn keep(&self, name: &str, by: &str) -> Result<Told> {
         self.shelf.keep(name, by, self.now)?;
@@ -134,6 +146,7 @@ impl<'a> Skills<'a> {
             "version": skill.page.version,
             "by": writer(skill),
             "level": skill.page.level.as_str(),
+            "used outside the sandbox": skill.trusted(),
             "space": skill.space.name(),
             "uses": skill.uses(),
             "failures": skill.failures(),
