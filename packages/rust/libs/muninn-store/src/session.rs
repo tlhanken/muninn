@@ -59,6 +59,13 @@ pub struct Said {
     pub entry: Entry,
 }
 
+impl Said {
+    fn new(episode: &str, entry: Entry) -> Self {
+        let id = format!("{episode}#m_{}", entry.number);
+        Self { id, entry }
+    }
+}
+
 /// What an agent knows by now in a conversation.
 #[derive(Clone, Debug)]
 pub struct Standing {
@@ -101,10 +108,7 @@ pub fn standing(home: &crate::Locked<'_>, visit: &Visit) -> Result<Standing> {
     for episode in &past.episodes {
         let id = episode.transcript.page.field("id").unwrap_or_default();
         for read in episode.transcript.entries.iter().filter(|r| r.intact) {
-            said.push(Said {
-                id: format!("{id}#m_{}", read.entry.number),
-                entry: read.entry.clone(),
-            });
+            said.push(Said::new(&id, read.entry.clone()));
         }
     }
     said.sort_by_key(|said| (said.entry.at, said.entry.number));
@@ -167,10 +171,7 @@ impl Past {
                 let id = transcript.page.field("id").unwrap_or_default();
                 let entries = transcript.entries.into_iter().filter(|r| r.intact);
                 let entries = entries.filter(|r| wanted.contains(&(id.as_str(), r.entry.number)));
-                found.extend(entries.map(|r| Said {
-                    id: format!("{id}#m_{}", r.entry.number),
-                    entry: r.entry,
-                }));
+                found.extend(entries.map(|r| Said::new(&id, r.entry)));
             }
         }
         Ok(found)

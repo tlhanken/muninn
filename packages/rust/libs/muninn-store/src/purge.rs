@@ -52,20 +52,7 @@ pub fn purge(home: &Locked<'_>, secret: &str, by: &str, now: Timestamp) -> Resul
             cleaned
         })?;
         if found > 0 || hidden.get() {
-            let note = format!("- {now} {by} purged a secret from {found} files\n");
-            let path = folder.join("purges.md");
-            let mut notes = if path.exists() {
-                read_bytes(&path)?
-            } else {
-                Vec::new()
-            };
-            notes.extend(note.as_bytes());
-            write(&path, &notes)?;
-            git::commit(
-                &folder,
-                &format!("Purge a secret\n\nActor: {by}"),
-                now.unix(),
-            )?;
+            leave_note(&folder, found, by, now)?;
             if git::has_remote(&folder)? {
                 purged
                     .unreachable
@@ -85,6 +72,20 @@ pub fn purge(home: &Locked<'_>, secret: &str, by: &str, now: Timestamp) -> Resul
         }
     }
     Ok(purged)
+}
+
+/// Says who purged and when, without the secret.
+fn leave_note(folder: &Path, found: usize, by: &str, now: Timestamp) -> Result<()> {
+    let path = folder.join("purges.md");
+    let mut notes = if path.exists() {
+        read_bytes(&path)?
+    } else {
+        Vec::new()
+    };
+    notes.extend(format!("- {now} {by} purged a secret from {found} files\n").as_bytes());
+    write(&path, &notes)?;
+    let message = format!("Purge a secret\n\nActor: {by}");
+    git::commit(folder, &message, now.unix()).map(drop)
 }
 
 fn purge_files(root: &Path, folder: &Path, secret: &str) -> Result<usize> {

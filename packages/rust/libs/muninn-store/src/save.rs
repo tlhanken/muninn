@@ -11,9 +11,9 @@ use muninn_format::is_id;
 use muninn_transcript::{Entry, Timestamp, Transcript};
 use muninn_vocab::{Level, Origin, Trust};
 
-use crate::secret::scrub;
 use crate::session::{Past, new_episode, short_hash};
 use crate::{Error, Locked, Result, Space, Visit};
+use muninn_disk::secret::scrub;
 
 /// A break longer than this many seconds starts a new episode.
 pub const EPISODE_GAP: i64 = 2 * 60 * 60;
