@@ -63,3 +63,24 @@ title = "Outside lines are not copied"
 manual = false
 design = "design/learning.md"
 ears = { type = "unwanted_behavior", trigger = "a skill holds a line that was first said by a tool or in a paste", system = "skill shelf", action = "refuse the skill, whatever its quotes" }
+
+[[requirements]]
+id = "MUNINN-SKILL-LEARN-010"
+title = "What the sandbox learns stays there"
+manual = false
+design = "design/learning.md"
+ears = { type = "ubiquitous", system = "skill shelf", action = "offer a skill that an agent behind Gate wrote only to agents behind Gate, until a person confirms that version" }
+
+[[requirements]]
+id = "MUNINN-SKILL-LEARN-011"
+title = "The sandbox cannot change what others use"
+manual = false
+design = "design/learning.md"
+ears = { type = "unwanted_behavior", trigger = "an agent behind Gate changes or undoes a skill that agents outside use", system = "skill shelf", action = "refuse it" }
+
+[[requirements]]
+id = "MUNINN-SKILL-LEARN-012"
+title = "Text shown from elsewhere is outside text too"
+manual = false
+design = "design/learning.md"
+ears = { type = "unwanted_behavior", trigger = "a skill holds a line that a tool, a paste or an import brought into an earlier conversation, and this one was shown it", system = "skill shelf", action = "refuse the skill" }

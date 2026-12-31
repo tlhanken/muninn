@@ -62,6 +62,7 @@ pub(crate) fn admit(headers: &HeaderMap, memory: Memory) -> Result<Server, Strin
         agent,
         // A sandbox may hold more than the program that Gate thinks it is.
         vouched: false,
+        sandboxed: true,
     })
 }
 

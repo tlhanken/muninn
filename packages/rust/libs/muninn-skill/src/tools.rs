@@ -2,14 +2,14 @@
 //! skills.
 
 use muninn_disk::{Error, Result};
-use muninn_store::{Locked, NewEntry, Visit, save};
+use muninn_store::{Locked, NewEntry, Visit, save, save_claimed, standing};
 use muninn_transcript::Timestamp;
 use muninn_vocab::Origin;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::page::{LONGEST_DESCRIPTION, LONGEST_TEXT};
-use crate::{Draft, Shelf};
+use crate::{Draft, Shelf, Side};
 
 /// The most skills in one list, and how many there are without a limit.
 const MOST: usize = 50;
@@ -24,6 +24,8 @@ pub struct Caller<'a> {
     /// Whoever started the program vouches for what it says about who typed
     /// something.
     pub vouched: bool,
+    /// It is in a sandbox and came through Gate.
+    pub sandboxed: bool,
 }
 
 #[derive(Deserialize)]
@@ -95,7 +97,12 @@ pub fn call(
     (tool, arguments): (&str, &Value),
     now: Timestamp,
 ) -> Option<std::result::Result<Result<Value>, String>> {
-    let shelf = Shelf::new(home, caller.visit);
+    let side = if caller.sandboxed {
+        Side::Sandbox
+    } else {
+        Side::Outside
+    };
+    let shelf = Shelf::new(home, caller.visit, side);
     let by = caller.agent;
     Some(match tool {
         "save_messages" => read(arguments).map(|m: Messages| keep(home, caller, m, now)),
@@ -125,6 +132,10 @@ fn read<T: serde::de::DeserializeOwned>(arguments: &Value) -> std::result::Resul
 }
 
 fn keep(home: &Locked<'_>, caller: &Caller<'_>, sent: Messages, now: Timestamp) -> Result<Value> {
+    // They come in order, so none is older than what was saved before it.
+    // Otherwise a page's words could be made to look like the agent's own.
+    let said = standing(home, caller.visit)?.said;
+    let mut last = said.last().map(|said| said.entry.at);
     let entry = |message: Message| {
         let at = message.at.as_deref().map(|at| {
             let unknown = || Error::Refused("InvalidRequest", format!("cannot read `{at}`"));
@@ -133,6 +144,9 @@ fn keep(home: &Locked<'_>, caller: &Caller<'_>, sent: Messages, now: Timestamp) 
                 .ok_or_else(unknown)
                 .map(|at| at.min(now))
         });
+        let at = at.transpose()?.unwrap_or(now);
+        let at = last.map_or(at, |last| at.max(last));
+        last = Some(at);
         let by = match message.by {
             Speaker::Person | Speaker::Pasted => person(caller.visit, message.person)?,
             Speaker::Agent | Speaker::Tool => caller.agent.to_owned(),
@@ -149,11 +163,12 @@ fn keep(home: &Locked<'_>, caller: &Caller<'_>, sent: Messages, now: Timestamp) 
                 Speaker::Tool => Some(Origin::Tool),
             },
             level: None,
-            at: at.transpose()?,
+            at: Some(at),
             key: Some(message.key),
         })
     };
     let entries: Result<Vec<_>> = sent.messages.into_iter().map(entry).collect();
+    let save = if caller.vouched { save } else { save_claimed };
     let saved = save(home, caller.visit, entries?, now)?;
     Ok(json!({
         "stored": saved.stored,

@@ -3,12 +3,13 @@
 //! This is the one case where Muninn destroys something. It leaves a note in
 //! each space it touched, without the secret.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
 use muninn_disk::file::{read_bytes, write};
-use muninn_disk::git;
+use muninn_disk::{forms, git};
 use muninn_transcript::{Entry, Timestamp, Transcript};
 
 use crate::backup::{self, Drill};
@@ -41,8 +42,12 @@ pub fn purge(home: &Locked<'_>, secret: &str, by: &str, now: Timestamp) -> Resul
         // Older versions can hold it when the current files do not, so every
         // history is rewritten.
         let hidden = Cell::new(false);
+        let named = RefCell::new(BTreeSet::new());
         git::rewrite(&folder, |path, bytes| {
             let cleaned = clean(path, bytes, secret);
+            if forms::names(path, secret) {
+                named.borrow_mut().insert(path.to_owned());
+            }
             hidden.set(hidden.get() || cleaned.is_some());
             cleaned
         })?;
@@ -67,6 +72,10 @@ pub fn purge(home: &Locked<'_>, secret: &str, by: &str, now: Timestamp) -> Resul
                     .push(format!("remote of {}", folder.display()));
             }
         }
+        let named = named.into_inner().into_iter();
+        purged
+            .unreachable
+            .extend(named.map(|path| format!("the name of {}", folder.join(path).display())));
         purged.files += found;
     }
     for target in backup::backups(home)? {
@@ -111,7 +120,8 @@ fn clean(path: &str, bytes: &[u8], secret: &str) -> Option<Vec<u8>> {
         // lines is found too, and the fingerprint is made again. A
         // fingerprint of the old words could be used to guess the secret.
         let change = |entry: &Entry| {
-            let text = entry.text.replace(secret, MARK);
+            let text = forms::replace(entry.text.as_bytes(), secret, MARK);
+            let text = String::from_utf8_lossy(&text).into_owned();
             (text != entry.text).then(|| Entry {
                 text,
                 ..entry.clone()
@@ -119,21 +129,6 @@ fn clean(path: &str, bytes: &[u8], secret: &str) -> Option<Vec<u8>> {
         };
         content = transcript.rewrite(change).into_bytes();
     }
-    let content = replace(&content, secret.as_bytes(), MARK.as_bytes());
+    let content = forms::replace(&content, secret, MARK);
     (content != bytes).then_some(content)
-}
-
-fn replace(content: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {
-    let mut result = Vec::with_capacity(content.len());
-    let mut at = 0;
-    while at < content.len() {
-        if content[at..].starts_with(from) {
-            result.extend(to);
-            at += from.len();
-        } else {
-            result.push(content[at]);
-            at += 1;
-        }
-    }
-    result
 }

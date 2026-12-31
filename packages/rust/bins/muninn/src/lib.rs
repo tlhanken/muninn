@@ -70,9 +70,11 @@ Skills. --people and --by work as above.
                                        What a skill says, and where each version came from.
                                        Also: skill undo NAME VERSION, to take a version back,
                                        skill restore NAME, to bring back a skill put away,
-                                       skill keep NAME, to keep one that is not used, and
+                                       skill keep NAME, to keep one that is not used,
+                                       skill confirm NAME VERSION, to let agents outside
+                                       the sandbox use what one inside it learned, and
                                        skill add NAME.md or NAME/SKILL.md [--level LEVEL], to
-                                       add your own. These four need --by ID.
+                                       add your own. These five need --by ID.
   tidy                                 Put away skills nobody used for 30 days
 
 Agents and models

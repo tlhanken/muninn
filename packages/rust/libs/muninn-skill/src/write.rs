@@ -5,11 +5,12 @@ use std::fs;
 use muninn_disk::{Error, Result, file};
 use muninn_store::{Space, Standing, one_line, scrub, standing};
 use muninn_transcript::Timestamp;
-use muninn_vocab::{Level, Origin};
+use muninn_vocab::{Level, Trust};
 
 use crate::log::{Event, Log};
+use crate::outside::{is_imported, is_outside};
 use crate::page::{Page, Quote};
-use crate::shelf::{Shelf, Skill, commit, folder, numbers, unreadable, version_path};
+use crate::shelf::{Shelf, Skill, check_key, commit, folder, numbers, unreadable, version_path};
 
 const MOST_QUOTES: usize = 5;
 /// A shorter line may be the same by chance.
@@ -45,6 +46,9 @@ impl Shelf<'_> {
     /// Saves what an agent learned in this conversation. It is in use from
     /// then on.
     pub fn learn(&self, draft: &Draft, agent: &str, now: Timestamp) -> Result<Written> {
+        if let Some(key) = &draft.key {
+            check_key(key)?;
+        }
         if let Some(version) = self.repeated(draft)? {
             return Ok(Written {
                 version,
@@ -56,8 +60,13 @@ impl Shelf<'_> {
         standing.audience.insert(agent.to_owned());
         let because = evidence(&standing, &draft.because)?;
         own_words(&standing, &draft.text)?;
+        // A list shows every description, so it is held to the same rule.
+        own_words(&standing, &draft.description)?;
         let level = standing.level.unwrap_or(Level::Private);
         let old = self.base(draft)?;
+        if let Some(old) = &old {
+            self.may_change(old)?;
+        }
         let level = old.as_ref().map_or(level, |old| old.page.level.max(level));
         if level > self.visit.clearance {
             return Err(unreadable(level));
@@ -82,6 +91,7 @@ impl Shelf<'_> {
         };
         let page = Page {
             level,
+            trust: self.trust(),
             because,
             by: Some(agent.to_owned()),
             ..blank(draft)
@@ -129,6 +139,7 @@ impl Shelf<'_> {
             let message = format!("a person wrote version {version} of `{name}`");
             return refuse("WrittenByAPerson", message);
         }
+        self.may_change(&skill)?;
         if skill.page.version != version {
             let message = format!("version {} of `{name}` is in use", skill.page.version);
             return refuse("MovedOn", message);
@@ -196,6 +207,7 @@ fn blank(draft: &Draft) -> Page {
         at: None,
         created: None,
         level: Level::Private,
+        trust: Trust::Trusted,
         key: draft.key.clone(),
         because: Vec::new(),
     }
@@ -248,8 +260,7 @@ fn own_words(standing: &Standing, text: &str) -> Result<()> {
         if words.len() < SHORTEST_LINE {
             continue;
         }
-        let first = standing.first(&words);
-        if first.is_some_and(|s| matches!(s.entry.origin, Origin::Tool | Origin::Pasted)) {
+        if is_outside(standing, &words) || is_imported(standing, &words) {
             let message = format!("\"{words}\" came from a tool or a paste");
             return Err(Error::Refused("OnlyOutsideText", message));
         }
@@ -274,7 +285,7 @@ fn evidence(standing: &Standing, quotes: &[String]) -> Result<Vec<Quote>> {
             let message = format!("nobody said \"{words}\" in this conversation");
             return refuse("NoEvidence", message);
         };
-        own |= !matches!(first.entry.origin, Origin::Tool | Origin::Pasted);
+        own |= !is_outside(standing, quote);
         found.push(Quote {
             entry: first.id.clone(),
             words,

@@ -12,10 +12,11 @@ use std::path::PathBuf;
 use muninn_disk::{Error, Result, file, git};
 use muninn_rank::plain;
 use muninn_store::{
-    Locked, NewEntry, Recalled, Said, Space, Visit, log_shown, one_line, save, scrub, standing,
+    Locked, NewEntry, Recalled, Space, Visit, log_shown, one_line, save, scrub, standing,
 };
 use muninn_transcript::Timestamp;
 use muninn_vocab::{Level, Origin, Trust};
+use sha2::{Digest, Sha256};
 
 pub use note::{Event, Note};
 
@@ -76,17 +77,21 @@ pub fn remind(
         at: None,
         key: None,
     };
-    save(home, visit, vec![entry], now)?;
-    let standing = standing(home, visit)?;
-    let said = standing.first(&scrub(&wish.text).0).cloned();
+    let stored = save(home, visit, vec![entry], now)?.stored;
+    // Asking again after it is done is a new reminder, so this message counts
+    // and not the first with these words.
+    let said = standing(home, visit)?.said;
+    let said = said.into_iter().find(|said| stored.contains(&said.id));
     let said = said.ok_or_else(|| refusal("NoEvidence", "the reminder was not saved"))?;
     muninn_store::end(home, visit, now)?;
     let space = home.space_for(&visit.people, now)?;
-    write(&space, wish, &said, said.entry.level, now)
+    let source = (said.id.as_str(), said.entry.by.as_str(), said.entry.trust);
+    write(&space, wish, source, said.entry.level, now)
 }
 
-/// Saves a reminder that an agent noticed. It is as trusted as the words that
-/// ask for it, and comes up by itself only when they are.
+/// Saves a reminder that an agent noticed. It is as trusted as the message
+/// that asks for it when it says the same in the same words. Otherwise it is
+/// the agent's, and waits until a person confirms it.
 pub fn notice(
     home: &Locked<'_>,
     visit: &Visit,
@@ -107,7 +112,12 @@ pub fn notice(
         return Err(refusal("AboveClearance", message));
     }
     let space = home.space_for(&standing.audience, now)?;
-    write(&space, wish, &said, level, now)
+    let source = if repeats(&said.entry.text, &wish.text) {
+        (said.id.as_str(), said.entry.by.as_str(), said.entry.trust)
+    } else {
+        (said.id.as_str(), agent, Trust::Untrusted)
+    };
+    write(&space, wish, source, level.max(said.entry.level), now)
 }
 
 /// Every reminder these people and this model may see, soonest first. Damaged
@@ -182,9 +192,15 @@ pub fn finish(
 /// many there were.
 pub fn confirm(home: &Locked<'_>, ids: &[String], by: &str, now: Timestamp) -> Result<usize> {
     let mut count = 0;
-    for space in home.spaces()?.iter().filter(|s| s.ids().contains(by)) {
+    let own = BTreeSet::from([by.to_owned()]);
+    for space in &home.spaces()? {
+        let Some(since) = space.readable_since(&own) else {
+            continue;
+        };
         for reminder in read(space)? {
-            let waits = reminder.note.trust == Trust::Untrusted;
+            // Whoever joined later has not seen what was saved before.
+            let seen = reminder.note.created >= since;
+            let waits = seen && reminder.note.trust == Trust::Untrusted;
             if by.starts_with("p_") && waits && ids.contains(&reminder.note.id) {
                 let text = file::read(&reminder.path)?;
                 let text = text.replacen("\ntrust: no\n", "\ntrust: yes\n", 1);
@@ -218,30 +234,57 @@ fn read(space: &Space) -> Result<Vec<Reminder>> {
     Ok(found)
 }
 
-fn write(space: &Space, wish: Wish, said: &Said, level: Level, now: Timestamp) -> Result<Note> {
+/// Whether a message holds these words next to each other, in any case.
+fn repeats(message: &str, words: &str) -> bool {
+    let small = |text: &str| one_line(text).to_lowercase();
+    let words = small(words);
+    let words = words.trim_matches(|c: char| !c.is_alphanumeric());
+    !words.is_empty() && small(message).contains(words)
+}
+
+/// Writes a reminder that rests on a message, given with who is asking and how
+/// far they are trusted. One that is there already is left as it is, so a
+/// second try neither opens it again nor changes what a person confirmed.
+fn write(
+    space: &Space,
+    wish: Wish,
+    (from, by, trust): (&str, &str, Trust),
+    level: Level,
+    now: Timestamp,
+) -> Result<Note> {
     let folder = space.path().join("intentions");
     fs::create_dir_all(&folder).map_err(Error::io(&folder))?;
     let text = scrub(&one_line(&wish.text)).0;
+    let due = wish.due.map(|due| due.to_string()).unwrap_or_default();
     let note = Note {
-        id: format!("rem_{:08x}", number(&format!("{} {text}", said.id))),
+        id: format!(
+            "rem_{}",
+            number(&[from, &text, &due, &wish.about.join(",")])
+        ),
         text,
-        by: said.entry.by.clone(),
+        by: by.to_owned(),
         created: now,
         due: wish.due,
         about: wish.about,
-        level: level.max(said.entry.level),
-        trust: said.entry.trust,
-        from: said.id.clone(),
+        level,
+        trust,
+        from: from.to_owned(),
         log: Vec::new(),
     };
     let path = folder.join(format!("{}.md", note.id));
+    if path.exists() {
+        let old = Note::parse(&file::read(&path)?);
+        return old.ok_or_else(|| refusal("Unreadable", "this reminder's file is damaged"));
+    }
     file::write(&path, note.to_string().as_bytes())?;
     commit(space, &format!("Remember {}", note.id), &note.by, now)?;
     Ok(note)
 }
 
 fn check(wish: &Wish) -> Result<()> {
-    let empty = |text: &String| plain(text).is_empty() || text.contains(['"', ',', '\n']);
+    let empty = |text: &String| {
+        plain(text).is_empty() || text.contains(|c: char| c.is_control() || "\",\\".contains(c))
+    };
     if wish.text.trim().is_empty() || wish.text.chars().count() > 300 {
         let message = "a reminder has 1 to 300 characters";
         return Err(refusal("InvalidReminder", message));
@@ -258,10 +301,10 @@ fn check(wish: &Wish) -> Result<()> {
 }
 
 /// A number that differs between reminders, and does not tell how many others
-/// there are. This is the FNV hash.
-fn number(text: &str) -> u32 {
-    let mix = |hash: u32, byte: u8| (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193);
-    text.bytes().fold(0x811c_9dc5, mix)
+/// there are. It is long enough that nobody finds two with the same.
+fn number(parts: &[&str]) -> String {
+    let digest = Sha256::digest(parts.join("\n"));
+    digest.iter().take(16).map(|b| format!("{b:02x}")).collect()
 }
 
 fn late(note: &Note, now: Timestamp) -> bool {
@@ -290,7 +333,7 @@ fn reason(note: &Note, said: &str, now: Timestamp) -> Option<String> {
 fn recalled(reminder: &Reminder) -> Recalled {
     let note = &reminder.note;
     let number = note.id.strip_prefix("rem_");
-    let number = number.and_then(|n| u32::from_str_radix(n, 16).ok());
+    let number = number.and_then(|n| u32::from_str_radix(n.get(..8)?, 16).ok());
     Recalled {
         space: reminder.space.name().to_owned(),
         episode: "reminder".to_owned(),

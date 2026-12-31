@@ -5,7 +5,7 @@ use std::fmt::{self, Display};
 use muninn_disk::{Error, Result};
 use muninn_format::{CURRENT_FORMAT, Page as Header};
 use muninn_transcript::Timestamp;
-use muninn_vocab::{Level, PageType};
+use muninn_vocab::{Level, PageType, Trust};
 
 /// The most characters in a description, so that a list of skills stays
 /// short.
@@ -45,6 +45,9 @@ pub struct Page {
     pub created: Option<Timestamp>,
     /// Which models may read it.
     pub level: Level,
+    /// Whether agents outside the sandbox may use it. What an agent behind
+    /// Gate learned may be anything, because only its sandbox protects us.
+    pub trust: Trust,
     /// The writer's own ID for this change.
     pub key: Option<String>,
     /// What it was learned from.
@@ -65,6 +68,13 @@ impl Page {
             None => Level::Private,
             Some(word) => Level::parse(&word).ok_or_else(|| bad("unknown level"))?,
         };
+        // An agent's page always says so. A person's may leave it out.
+        let by_agent = header.field("by").is_some_and(|by| by.starts_with("a_"));
+        let trust = match header.field("trust").and_then(|t| Trust::parse(&t)) {
+            Some(trust) => trust,
+            None if by_agent => Trust::Untrusted,
+            None => Trust::Trusted,
+        };
         let quote = |item: String| {
             let (entry, words) = item.split_once(": ")?;
             Some(Quote {
@@ -82,6 +92,7 @@ impl Page {
             at: time("at"),
             created: time("created"),
             level,
+            trust,
             key: header.field("key"),
             because: header
                 .list("because")
@@ -146,7 +157,7 @@ impl Display for Page {
         if let Some(created) = self.created {
             writeln!(f, "created: {created}")?;
         }
-        writeln!(f, "level: {}", self.level)?;
+        writeln!(f, "level: {}\ntrust: {}", self.level, self.trust)?;
         if let Some(key) = &self.key {
             writeln!(f, "key: {}", quoted(key))?;
         }
@@ -161,7 +172,10 @@ impl Display for Page {
     }
 }
 
+/// Text in quotes. It never starts a new line, because what follows could
+/// then end the header.
 fn quoted(text: &str) -> String {
+    let text = text.replace(char::is_control, " ");
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }
 

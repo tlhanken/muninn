@@ -68,6 +68,8 @@ pub struct Standing {
     pub level: Option<Level>,
     /// What was said, oldest first. Damaged entries are left out.
     pub said: Vec<Said>,
+    /// What was said in other conversations and shown in this one.
+    pub shown: Vec<Said>,
 }
 
 /// A shorter quote shows too little, unless it is the whole message.
@@ -110,6 +112,7 @@ pub fn standing(home: &crate::Locked<'_>, visit: &Visit) -> Result<Standing> {
         audience: past.audience(home, &visit.people)?,
         level: past.level(),
         said,
+        shown: past.shown(home)?,
     })
 }
 
@@ -148,6 +151,29 @@ impl Past {
             }
         }
         Ok(past)
+    }
+
+    /// The entries of other conversations that this one was shown.
+    fn shown(&self, home: &Home) -> Result<Vec<Said>> {
+        let mut found = Vec::new();
+        for space in home.spaces()? {
+            let here = self.recalled.iter().filter(|r| r.space == space.name());
+            let wanted: BTreeSet<_> = here.map(|r| (r.episode.as_str(), r.number)).collect();
+            if wanted.is_empty() {
+                continue;
+            }
+            for path in space.transcripts()? {
+                let transcript = Space::transcript(&path)?;
+                let id = transcript.page.field("id").unwrap_or_default();
+                let entries = transcript.entries.into_iter().filter(|r| r.intact);
+                let entries = entries.filter(|r| wanted.contains(&(id.as_str(), r.entry.number)));
+                found.extend(entries.map(|r| Said {
+                    id: format!("{id}#m_{}", r.entry.number),
+                    entry: r.entry,
+                }));
+            }
+        }
+        Ok(found)
     }
 
     /// Whether an intact entry with this key is already stored.

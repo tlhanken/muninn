@@ -56,6 +56,13 @@ impl Skill {
         }))
     }
 
+    /// Whether agents outside the sandbox may use it.
+    pub fn trusted(&self) -> bool {
+        self.by_person()
+            || self.page.trust == Trust::Trusted
+            || self.log.count(Event::Confirmed(self.page.version)) > 0
+    }
+
     /// Whether a person wrote or changed what it says now.
     pub fn by_person(&self) -> bool {
         self.edited || self.page.by_person()
@@ -111,12 +118,46 @@ pub type Listed = (Skill, bool);
 pub struct Shelf<'a> {
     pub(crate) home: &'a Locked<'a>,
     pub(crate) visit: &'a Visit,
+    side: Side,
+}
+
+/// Which side of Gate a skill is asked for from.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Side {
+    /// A person looks, and sees everything.
+    Person,
+    /// An agent that no sandbox holds.
+    Outside,
+    /// An agent in a sandbox, behind Gate.
+    Sandbox,
 }
 
 impl<'a> Shelf<'a> {
     /// What these people and this model may see.
-    pub fn new(home: &'a Locked<'a>, visit: &'a Visit) -> Self {
-        Self { home, visit }
+    pub fn new(home: &'a Locked<'a>, visit: &'a Visit, side: Side) -> Self {
+        Self { home, visit, side }
+    }
+
+    /// How far a skill is trusted that is written from here.
+    pub(crate) fn trust(&self) -> Trust {
+        if self.side == Side::Sandbox {
+            Trust::Untrusted
+        } else {
+            Trust::Trusted
+        }
+    }
+
+    /// An agent in a sandbox may not change what agents outside it use.
+    pub(crate) fn may_change(&self, skill: &Skill) -> Result<()> {
+        if self.side != Side::Sandbox || skill.by_person() || !skill.trusted() {
+            return Ok(());
+        }
+        let message = format!(
+            "agents outside the sandbox use skill `{}`, so it cannot be changed from inside. \
+             Save yours under another name",
+            skill.page.name
+        );
+        Err(Error::Refused("UsedOutside", message))
     }
 
     /// Every skill that may be seen, and the problems of those that cannot be
@@ -217,11 +258,7 @@ impl<'a> Shelf<'a> {
         let Some(key) = key else {
             return Log::add(&folder, event, by, now).map(|()| true);
         };
-        let plain = |c: char| c.is_ascii_alphanumeric() || "-_.:/".contains(c);
-        if key.is_empty() || key.len() > 200 || !key.chars().all(plain) {
-            let message = "a key is up to 200 letters, digits and - _ . : /".to_owned();
-            return Err(Error::Refused("InvalidKey", message));
-        }
+        check_key(key)?;
         if Log::reported(&folder, key)? {
             return Ok(false);
         }
@@ -235,6 +272,18 @@ impl<'a> Shelf<'a> {
         let skill = self.in_use(name)?;
         Log::add(&skill.folder, Event::Kept, by, now)?;
         commit(&skill.space, &format!("Keep skill {name}"), by, now)
+    }
+
+    /// Lets agents outside the sandbox use the version in use now.
+    pub fn confirm(&self, name: &str, version: u32, by: &str, now: Timestamp) -> Result<()> {
+        self.person(by)?;
+        let skill = self.in_use(name)?;
+        if skill.page.version != version {
+            let message = format!("version {} of `{name}` is in use", skill.page.version);
+            return Err(Error::Refused("MovedOn", message));
+        }
+        Log::add(&skill.folder, Event::Confirmed(version), by, now)?;
+        commit(&skill.space, &format!("Confirm skill {name}"), by, now)
     }
 
     /// Brings back a skill that was put away.
@@ -290,7 +339,10 @@ impl<'a> Shelf<'a> {
         let since = skill.space.readable_since(&self.visit.people);
         let start = Timestamp::from_unix(0);
         let created = skill.page.created.unwrap_or(start);
-        skill.page.level <= self.visit.clearance && since.is_some_and(|since| created >= since)
+        let used_here = self.side != Side::Outside || skill.trusted();
+        used_here
+            && skill.page.level <= self.visit.clearance
+            && since.is_some_and(|since| created >= since)
     }
 }
 
@@ -349,6 +401,16 @@ fn names(space: &Space) -> Result<Vec<String>> {
     names.retain(|name| is_name(name));
     names.sort();
     Ok(names)
+}
+
+/// A key stands in a header and in the log, so it is one plain word.
+pub(crate) fn check_key(key: &str) -> Result<()> {
+    let plain = |c: char| c.is_ascii_alphanumeric() || "-_.:/".contains(c);
+    if key.is_empty() || key.len() > 200 || !key.chars().all(plain) {
+        let message = "a key is up to 200 letters, digits and - _ . : /".to_owned();
+        return Err(Error::Refused("InvalidKey", message));
+    }
+    Ok(())
 }
 
 fn is_name(name: &str) -> bool {

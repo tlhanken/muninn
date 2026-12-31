@@ -9,12 +9,13 @@
 //! Nothing about a skill is kept anywhere else.
 
 mod log;
+mod outside;
 mod page;
 mod shelf;
 mod tools;
 mod write;
 
 pub use page::{LONGEST_DESCRIPTION, LONGEST_TEXT, Page, Quote};
-pub use shelf::{ARCHIVED_AFTER, Listed, STALE_AFTER, Shelf, Skill, tidy};
+pub use shelf::{ARCHIVED_AFTER, Listed, STALE_AFTER, Shelf, Side, Skill, tidy};
 pub use tools::{Caller, call, described};
 pub use write::{Draft, Written};
