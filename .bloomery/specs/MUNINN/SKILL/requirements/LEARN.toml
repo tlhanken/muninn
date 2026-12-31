@@ -56,3 +56,10 @@ title = "A skill nobody could load is refused"
 manual = false
 design = "design/learning.md"
 ears = { type = "unwanted_behavior", trigger = "the model may not read the level that a skill would get", system = "skill shelf", action = "refuse the skill" }
+
+[[requirements]]
+id = "MUNINN-SKILL-LEARN-009"
+title = "Outside lines are not copied"
+manual = false
+design = "design/learning.md"
+ears = { type = "unwanted_behavior", trigger = "a skill holds a line that was first said by a tool or in a paste", system = "skill shelf", action = "refuse the skill, whatever its quotes" }

@@ -14,6 +14,8 @@ use crate::shelf::{Shelf, Skill, commit, folder, numbers, unreadable, version_pa
 /// A shorter quote shows too little, unless it is the whole message.
 const SHORTEST_QUOTE: usize = 8;
 const MOST_QUOTES: usize = 5;
+/// A shorter line may be the same by chance.
+const SHORTEST_LINE: usize = 25;
 
 /// A skill, or a change to one, as its writer sends it.
 #[derive(Clone, Debug, Default)]
@@ -55,6 +57,7 @@ impl Shelf<'_> {
         let mut standing = standing(self.home, self.visit)?;
         standing.audience.insert(agent.to_owned());
         let because = evidence(&standing.said, &draft.because)?;
+        own_words(&standing.said, &draft.text)?;
         let level = standing.level.unwrap_or(Level::Private);
         let old = self.base(draft)?;
         let level = old.as_ref().map_or(level, |old| old.page.level.max(level));
@@ -228,6 +231,34 @@ fn write(space: &Space, old: Option<&Skill>, mut page: Page, now: Timestamp) -> 
         version: page.version,
         secrets,
     })
+}
+
+/// Refuses a skill with a line that came from a tool or a paste. A good quote
+/// next to it does not make such a line safe to follow.
+fn own_words(said: &[Said], text: &str) -> Result<()> {
+    for line in text.lines() {
+        // Without a list mark, such as `- ` or `12. `.
+        let item = line
+            .trim_start()
+            .trim_start_matches(|c: char| c.is_ascii_digit());
+        let line = if item.starts_with(['.', ')']) {
+            item
+        } else {
+            line
+        };
+        let words = one_line(line.trim_matches(|c: char| !c.is_alphanumeric()));
+        if words.len() < SHORTEST_LINE {
+            continue;
+        }
+        let first = said
+            .iter()
+            .find(|s| one_line(&s.entry.text).contains(&words));
+        if first.is_some_and(|s| matches!(s.entry.origin, Origin::Tool | Origin::Pasted)) {
+            let message = format!("\"{words}\" came from a tool or a paste");
+            return Err(Error::Refused("OnlyOutsideText", message));
+        }
+    }
+    Ok(())
 }
 
 /// Finds where each quote was said first. Text that a tool returned or a

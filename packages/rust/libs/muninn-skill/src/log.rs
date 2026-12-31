@@ -94,6 +94,16 @@ impl Log {
         write.map_err(Error::io(&path))
     }
 
+    /// Whether a report with this key is there already.
+    pub(crate) fn reported(folder: &Path, key: &str) -> Result<bool> {
+        let path = folder.join(FILE);
+        if !path.is_file() {
+            return Ok(false);
+        }
+        let end = format!(" key:{key}");
+        Ok(file::read(&path)?.lines().any(|line| line.ends_with(&end)))
+    }
+
     pub(crate) fn count(&self, event: Event) -> usize {
         self.0.iter().filter(|(_, e)| *e == event).count()
     }

@@ -84,6 +84,7 @@ struct Undo {
 struct Report {
     name: String,
     worked: bool,
+    key: Option<String>,
 }
 
 /// Calls one of the tools, or returns `None` when there is none by that name.
@@ -106,8 +107,8 @@ pub fn call(
             Ok(json!({"version": before}))
         }),
         "report_skill" => read(arguments).map(|r: Report| {
-            shelf.report(&r.name, r.worked, by, now)?;
-            Ok(json!({"recorded": true}))
+            let new = shelf.report(&r.name, r.worked, (by, r.key.as_deref()), now)?;
+            Ok(json!({"recorded": new}))
         }),
         _ => return None,
     })
@@ -251,8 +252,9 @@ pub fn described() -> Vec<Value> {
         ),
         tool(
             "report_skill",
-            "Say whether work that followed a skill went well.",
-            json!({"name": name, "worked": {"type": "boolean"}}),
+            "Say whether work that followed a skill went well. A key that was reported before is \
+    passed over.",
+            json!({"name": name, "worked": {"type": "boolean"}, "key": text}),
             json!(["name", "worked"]),
         ),
         tool(

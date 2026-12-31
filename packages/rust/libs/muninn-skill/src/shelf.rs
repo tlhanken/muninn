@@ -203,10 +203,30 @@ impl<'a> Shelf<'a> {
         log_shown(self.home, self.visit, &shown.collect::<Vec<_>>(), now)
     }
 
-    /// Records how work with a skill went.
-    pub fn report(&self, name: &str, worked: bool, by: &str, now: Timestamp) -> Result<()> {
+    /// Records how work with a skill went. A key that was used before for this
+    /// skill changes nothing. Returns whether it was new.
+    pub fn report(
+        &self,
+        name: &str,
+        worked: bool,
+        (by, key): (&str, Option<&str>),
+        now: Timestamp,
+    ) -> Result<bool> {
         let event = if worked { Event::Worked } else { Event::Failed };
-        Log::add(&self.in_use(name)?.folder, event, by, now)
+        let folder = self.in_use(name)?.folder;
+        let Some(key) = key else {
+            return Log::add(&folder, event, by, now).map(|()| true);
+        };
+        let plain = |c: char| c.is_ascii_alphanumeric() || "-_.:/".contains(c);
+        if key.is_empty() || key.len() > 200 || !key.chars().all(plain) {
+            let message = "a key is up to 200 letters, digits and - _ . : /".to_owned();
+            return Err(Error::Refused("InvalidKey", message));
+        }
+        if Log::reported(&folder, key)? {
+            return Ok(false);
+        }
+        Log::add(&folder, event, &format!("{by} key:{key}"), now)?;
+        Ok(true)
     }
 
     /// Keeps a skill, whether anyone uses it or not.

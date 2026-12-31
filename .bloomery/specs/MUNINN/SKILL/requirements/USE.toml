@@ -42,3 +42,10 @@ title = "What an agent read in a skill stays with those who may know it"
 manual = false
 design = "design/using.md"
 ears = { type = "event", trigger = "an agent lists or opens a skill", system = "skill shelf", action = "count it as shown, so that what the agent writes later goes only to people who may know the skill" }
+
+[[requirements]]
+id = "MUNINN-SKILL-USE-007"
+title = "A report counts once"
+manual = false
+design = "design/using.md"
+ears = { type = "event", trigger = "a report comes with a key that was used before for the skill", system = "skill shelf", action = "leave the log as it is" }
