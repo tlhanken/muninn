@@ -13,7 +13,7 @@ id = "MUNINN-SKILL-UNDO-002"
 title = "What was undone is not learned again"
 manual = false
 design = "design/learning.md"
-ears = { type = "unwanted_behavior", trigger = "an agent writes a skill under a name that was undone", system = "skill shelf", action = "refuse it until a person restores the skill" }
+ears = { type = "unwanted_behavior", trigger = "an agent writes a change that was undone, or a skill under a name that was undone", system = "skill shelf", action = "refuse it until a person restores the skill" }
 
 [[requirements]]
 id = "MUNINN-SKILL-UNDO-003"

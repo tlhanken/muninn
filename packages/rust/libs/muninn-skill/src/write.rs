@@ -146,19 +146,22 @@ impl Shelf<'_> {
         Ok(skill.page.replaces)
     }
 
-    /// The version that an earlier request with the same key made.
+    /// The version that an earlier request with the same key made. A lesson
+    /// that was taken back is refused, whatever its key.
     fn repeated(&self, draft: &Draft) -> Result<Option<u32>> {
-        let Some(key) = &draft.key else {
-            return Ok(None);
-        };
-        let skill = match self.find(&draft.name) {
+        let skill = match self.in_use(&draft.name) {
             Ok(skill) => skill,
             Err(Error::Refused("UnknownSkill", _)) => return Ok(None),
             Err(error) => return Err(error),
         };
+        let same = |page: &&Page| draft.key.is_some() && page.key == draft.key;
         let versions = skill.versions()?;
-        let found = versions.iter().find(|page| page.key.as_ref() == Some(key));
-        Ok(found.map(|page| page.version))
+        let mut undone = versions.iter().filter(|p| skill.log.undone(p.version));
+        if undone.any(|page| same(&page) || page.text == draft.text) {
+            let message = format!("this change to skill `{}` was undone before", draft.name);
+            return Err(Error::Refused("Undone", message));
+        }
+        Ok(versions.iter().find(same).map(|page| page.version))
     }
 
     /// The skill that a draft changes, when it was made from the version in

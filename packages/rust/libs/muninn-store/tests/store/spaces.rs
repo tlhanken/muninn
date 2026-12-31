@@ -173,3 +173,15 @@ fn an_agents_words_are_as_private_as_what_it_read() {
         [Level::Open, Level::Open, Level::KeepLocal, Level::Open]
     );
 }
+
+#[test]
+fn a_home_without_its_empty_folder_still_works() {
+    let household = Household::new();
+    let folder = household.home.root().join("spaces");
+    std::fs::remove_dir(&folder).expect("an empty folder");
+    assert!(household.home.spaces().expect("spaces").is_empty());
+    let home = household.home.lock().expect("the lock");
+    let robin = ["p_robin".to_owned()].into();
+    let now = muninn_transcript::Timestamp::from_unix(0);
+    home.add_space("robin", &robin, now).expect("a space");
+}

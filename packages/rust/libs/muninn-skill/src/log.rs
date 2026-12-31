@@ -98,6 +98,11 @@ impl Log {
         self.0.iter().filter(|(_, e)| *e == event).count()
     }
 
+    /// Whether a version was taken back.
+    pub(crate) fn undone(&self, version: u32) -> bool {
+        self.count(Event::Undone(version)) > 0
+    }
+
     /// Why it is not in use, if it is not.
     pub(crate) fn put_away(&self) -> Option<Event> {
         let state =

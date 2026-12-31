@@ -6,7 +6,7 @@ The owner decided that learned skills are used without approval and can be undon
 
 - Where words were said first decides what they are. If all quotes first came from a tool or a paste, the skill is refused, because a web page could have written them. An agent that repeats them later does not make them its own. This is our assumption, and the owner may drop it.
 - An agent cannot change what a person wrote.
-- A name that was undone cannot be used again until a person restores the skill, so the same lesson does not return by itself.
+- A name that was undone cannot be used again until a person restores the skill, so the same lesson does not return by itself. A later change that was undone is refused too when its text or its key is the same.
 
 This does not stop an agent that was fooled earlier and now says the wrong thing in its own words. Such a skill shows its quotes, and undo is the answer to it.
 

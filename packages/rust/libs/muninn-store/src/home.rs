@@ -115,6 +115,10 @@ impl Home {
     pub fn spaces(&self) -> Result<Vec<Space>> {
         let folder = self.root.join(SPACES);
         let mut spaces = Vec::new();
+        // A copy of a home may lack a folder that was empty.
+        if !folder.is_dir() {
+            return Ok(spaces);
+        }
         for entry in fs::read_dir(&folder).map_err(Error::io(&folder))? {
             let path = entry.map_err(Error::io(&folder))?.path();
             if path.join(Space::FILE).is_file() {
@@ -178,7 +182,9 @@ impl Locked<'_> {
             let message = format!("`{name}` cannot be a folder name");
             return Err(Error::Refused("InvalidName", message));
         }
-        Space::create(&self.root.join(SPACES).join(name), members, now)
+        let folder = self.root.join(SPACES);
+        fs::create_dir_all(&folder).map_err(Error::io(&folder))?;
+        Space::create(&folder.join(name), members, now)
     }
 
     /// The space whose members are exactly these people. It is made the first

@@ -312,7 +312,9 @@ fn changes_are_taken_back_one_by_one() {
     let house = House::new();
     let visit = robin("one");
     let mut change = draft("pump", &["close the valve"]);
+    change.key = Some("k1".to_owned());
     house.learn(&visit, &change).expect("written");
+    change.key = None;
     change.base = Some(1);
     change.text = "Another way".to_owned();
     house.learn(&visit, &change).expect("written");
@@ -321,12 +323,17 @@ fn changes_are_taken_back_one_by_one() {
     assert_eq!(undo(2).expect("undone"), Some(1));
     let text = |s: &Shelf<'_>| s.find("pump").expect("the skill").page.text;
     assert_eq!(house.with(&visit, text), TEXT);
+    // The same lesson does not come back, but another one may.
+    assert_eq!(code(house.learn(&visit, &change)), "Undone");
+    change.text = "A third way".to_owned();
     assert_eq!(house.learn(&visit, &change).expect("written").version, 3);
     assert_eq!(undo(3).expect("undone"), Some(1));
     assert_eq!(undo(1).expect("undone"), None);
 
     assert_eq!(house.names(&visit, "", 0), Vec::<String>::new());
-    let again = draft("pump", &["close the valve"]);
+    let mut again = draft("pump", &["close the valve"]);
+    assert_eq!(code(house.learn(&visit, &again)), "PutAway");
+    again.key = Some("k1".to_owned());
     assert_eq!(code(house.learn(&visit, &again)), "PutAway");
     let restore = |by| house.with(&visit, |s| s.restore("pump", by, day(0)));
     assert_eq!(code(restore("a_huginn")), "NotAPerson");
