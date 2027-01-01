@@ -184,7 +184,7 @@ fn an_answer_that_adds_something_is_refused() {
     assert_eq!(house.names(), ["hose", "pump"]);
 }
 
-#[cfg_attr(any(), bloomery("MUNINN-SKILL-MERGE-002"))]
+#[cfg_attr(any(), bloomery("MUNINN-SKILL-MERGE-007"))]
 #[test]
 fn code_that_does_not_end_swallows_nothing() {
     let house = House::new();

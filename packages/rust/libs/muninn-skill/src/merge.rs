@@ -8,12 +8,12 @@ use std::collections::BTreeSet;
 use std::fs;
 
 use muninn_disk::{Error, Result, file};
+use muninn_parts::{is_whole, repeated};
 use muninn_rank::content_words;
 use muninn_store::{Locked, Space};
 use muninn_transcript::Timestamp;
 use muninn_vocab::{Level, Trust};
 
-use crate::blocks::{is_whole, repeated};
 use crate::log::{Event, Log};
 use crate::page::{LONGEST_TEXT, Page};
 use crate::shelf::{Shelf, Skill, commit, names};

@@ -13,7 +13,7 @@ id = "MUNINN-SKILL-MERGE-002"
 title = "A merge adds nothing and drops only what is there twice"
 manual = false
 design = "design/merging.md"
-ears = { type = "unwanted_behavior", trigger = "the answer of a model brings in a word that neither skill has, or one skill has code that does not end", system = "skill shelf", action = "refuse the merge, and leave out nothing that the other skill does not say word for word" }
+ears = { type = "unwanted_behavior", trigger = "the answer of a model brings in a word that neither skill has, or a part of one skill is not word for word in the other", system = "skill shelf", action = "refuse the word and keep the part" }
 
 [[requirements]]
 id = "MUNINN-SKILL-MERGE-003"
@@ -42,3 +42,10 @@ title = "Two versions are compared once"
 manual = false
 design = "design/merging.md"
 ears = { type = "event", trigger = "a model has compared two skills", system = "skill shelf", action = "not ask about them again until one of them changes" }
+
+[[requirements]]
+id = "MUNINN-SKILL-MERGE-007"
+title = "Code that does not end swallows nothing"
+manual = false
+design = "design/merging.md"
+ears = { type = "unwanted_behavior", trigger = "one of two skills has code that does not end", system = "skill shelf", action = "leave both as they are" }

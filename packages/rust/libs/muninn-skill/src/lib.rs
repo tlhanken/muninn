@@ -9,7 +9,6 @@
 //!
 //! Nothing about a skill is kept anywhere else.
 
-mod blocks;
 mod log;
 mod merge;
 mod outside;

@@ -42,6 +42,9 @@ rdeps = 7
 [crates."muninn-offer"]
 rdeps = 3
 
+[crates."muninn-parts"]
+rdeps = 7
+
 [crates."muninn-qmd"]
 rdeps = 8
 

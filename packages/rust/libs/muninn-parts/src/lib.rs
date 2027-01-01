@@ -1,4 +1,4 @@
-//! Cuts a text into the parts that can be left out one by one.
+//! Cuts a text into parts, and finds those that another text has too.
 
 use std::collections::BTreeSet;
 
@@ -10,7 +10,7 @@ fn blocks(text: &str) -> Vec<&str> {
 }
 
 /// Whether all code in a text ends.
-pub(crate) fn is_whole(text: &str) -> bool {
+pub fn is_whole(text: &str) -> bool {
     cut(text).1
 }
 
@@ -120,7 +120,7 @@ fn titled<'a>(parts: &[&'a str]) -> Vec<(Option<String>, &'a str)> {
 
 /// What the second text says and the first does not, and the parts that the
 /// first has too, under the same title.
-pub(crate) fn repeated(first: &str, second: &str) -> (String, Vec<String>) {
+pub fn repeated(first: &str, second: &str) -> (String, Vec<String>) {
     let (stay, parts) = (blocks(first), titled(&blocks(second)));
     let known: BTreeSet<_> = titled(&stay)
         .into_iter()
@@ -212,7 +212,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(any(), bloomery("MUNINN-SKILL-MERGE-002"))]
+    #[cfg_attr(any(), bloomery("MUNINN-SKILL-MERGE-007"))]
     fn code_that_does_not_end_is_noticed() {
         for whole in ["a", "```\nx\n```", "```x``` y", "~~~~\n~~~\n~~~~"] {
             assert!(is_whole(whole), "{whole}");
