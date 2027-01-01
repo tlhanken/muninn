@@ -28,6 +28,9 @@ pub struct Settings {
     /// Whether full questions and answers are kept for two weeks.
     #[serde(default)]
     pub keep_questions: bool,
+    /// Whether a dream merges skills that overlap.
+    #[serde(default)]
+    pub merge_skills: bool,
     /// More fields for every request, as the address understands them.
     #[serde(default)]
     pub extra: toml::Table,

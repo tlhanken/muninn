@@ -55,6 +55,11 @@ pub trait Model {
         false
     }
 
+    /// Whether the owner wants skills that overlap to be merged in dreams.
+    fn merges_skills(&self) -> bool {
+        false
+    }
+
     /// Asks one question. An error means that there was no answer to pay for.
     fn ask(&self, ask: &Ask<'_>) -> Result<Reply>;
 }

@@ -7,6 +7,7 @@ use std::fs;
 use muninn_catalog::{Filed, Question, Usage, dollars};
 use muninn_disk::{file, git};
 use muninn_format::Folder;
+use muninn_librarian::Waits;
 use muninn_model::Model;
 use muninn_store::{Error, Locked, Result, Space, purged_since};
 use muninn_transcript::Timestamp;
@@ -60,12 +61,16 @@ pub enum Item {
     Proposed(String),
     /// A skill was put away.
     PutAway(String),
+    /// Two skills are one now: their names, and the new one's.
+    Merged([String; 2], String),
     /// A conversation has to wait, and why.
     Left(String, String),
     /// A month or year has to wait, and why.
     LeftPeriod(String, String),
     /// The search for double pages has to wait, and why.
     LeftPairs(String),
+    /// The search for skills that overlap has to wait, and why.
+    LeftSkills(String),
     /// The model was asked something.
     Asked(Question),
 }
@@ -85,6 +90,10 @@ impl Display for Item {
             Self::SummedUp(period) => write!(f, "- Summed up [[{period}]]"),
             Self::Proposed(id) => write!(f, "- Proposed {id}"),
             Self::PutAway(name) => write!(f, "- Put away skill {name}"),
+            Self::Merged([one, other], into) => {
+                write!(f, "- Merged skills {one} and {other} into {into}")
+            }
+            Self::LeftSkills(why) => write!(f, "- Left skills that overlap: {why}"),
             Self::Left(episode, why) => write!(f, "- Left {episode}: {why}"),
             Self::LeftPeriod(period, why) => write!(f, "- Left month or year {period}: {why}"),
             Self::LeftPairs(why) => write!(f, "- Left double pages: {why}"),
@@ -134,6 +143,15 @@ impl Item {
         }
         if let Some(why) = after("Left double pages: ") {
             return Some(Self::LeftPairs(why.to_owned()));
+        }
+        if let Some(why) = after("Left skills that overlap: ") {
+            return Some(Self::LeftSkills(why.to_owned()));
+        }
+        if let Some(merged) = after("Merged skills ") {
+            let (both, into) = merged.split_once(" into ")?;
+            let (one, other) = both.split_once(" and ")?;
+            let both = [one.to_owned(), other.to_owned()];
+            return Some(Self::Merged(both, into.to_owned()));
         }
         if let Some((period, why)) = after("Left month or year ").and_then(pair) {
             return Some(Self::LeftPeriod(period, why));
@@ -263,6 +281,7 @@ fn header(month: &str) -> String {
          To undo something:\n\n\
          - a fact: `muninn forget ID --by YOU`\n\
          - a skill that was put away: `muninn skill restore NAME --by YOU`\n\
+         - skills that were merged: `muninn skill undo NAME VERSION --by YOU`\n\
          - a proposal: nothing happens until `muninn review accept ID --by YOU`\n"
     )
 }
@@ -282,11 +301,17 @@ fn items(space: &Space, done: &Done) -> (Vec<Item>, Usage) {
         items.extend(summed.map(|(_, period)| Item::SummedUp(period.clone())));
         let proposed = dream.proposed.iter().filter(here);
         items.extend(proposed.map(|(_, id)| Item::Proposed(id.clone())));
+        let merged = dream
+            .merged
+            .iter()
+            .filter(|(name, ..)| name == space.name());
+        items.extend(merged.map(|(_, both, into)| Item::Merged(both.clone(), into.clone())));
         for left in dream.left.iter().filter(|l| l.space == space.name()) {
             let why = reason(left.code);
-            items.push(match &left.period {
-                Some(period) => Item::LeftPeriod(period.clone(), why),
-                None => Item::LeftPairs(why),
+            items.push(match &left.what {
+                Waits::Period(period) => Item::LeftPeriod(period.clone(), why),
+                Waits::Pages => Item::LeftPairs(why),
+                Waits::Skills => Item::LeftSkills(why),
             });
         }
         used += dream.used.get(space.name()).copied().unwrap_or_default();

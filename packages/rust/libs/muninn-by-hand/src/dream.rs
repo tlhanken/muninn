@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 
 use muninn_dream::{Asked, Done, Item, Seen, Shown};
 use muninn_index::Index;
-use muninn_librarian::State;
+use muninn_librarian::{State, Waits};
 use muninn_store::{Locked, Result, Visit};
 use serde_json::{Value, json};
 
@@ -36,10 +36,17 @@ pub fn dream(done: &Done) -> Told {
         let count = proposed.len();
         let _ = writeln!(text, "{count} new proposals, see `muninn review`");
     }
+    for (_, [one, other], into) in &dream.merged {
+        let _ = writeln!(text, "merged skills {one} and {other} into {into}");
+    }
     let failed = filed.failed.iter();
     let failed = failed.map(|(file, why)| format!("{file}: {why}"));
     let others = dream.left.iter().map(|left| {
-        let what = left.period.as_deref().unwrap_or("double pages");
+        let what = match &left.what {
+            Waits::Period(period) => period,
+            Waits::Pages => "double pages",
+            Waits::Skills => "skills that overlap",
+        };
         format!("{what} in {}: {}", left.space, left.why)
     });
     let left: Vec<_> = failed.chain(others).collect();
@@ -51,8 +58,14 @@ pub fn dream(done: &Done) -> Told {
     let json = json!({
         "put away": names, "episodes": episodes, "new": kept, "summed up": summed,
         "proposed": proposed, "left": left, "cost_micros": cost,
+        "merged skills": dream.merged.iter().map(|(_, both, into)| merged(both, into))
+            .collect::<Vec<_>>(),
     });
     Told::new(text, json).unless(!left.is_empty())
+}
+
+fn merged([one, other]: &[String; 2], into: &str) -> Value {
+    json!({"one": one, "other": other, "into": into})
 }
 
 /// The latest dreams, as far as these people may see what they did.
@@ -114,6 +127,12 @@ fn told(seen: &Seen) -> String {
         }
         Seen::Other(Item::SummedUp(period)) => format!("summed up {period}"),
         Seen::Other(Item::PutAway(name)) => format!("put away skill {name}"),
+        Seen::Other(Item::Merged([one, other], into)) => {
+            format!("merged skills {one} and {other} into {into}")
+        }
+        Seen::Other(Item::LeftSkills(why)) => {
+            format!("left skills that overlap for another dream: {why}")
+        }
         Seen::Other(Item::Left(what, why) | Item::LeftPeriod(what, why)) => {
             format!("left {what} for another dream: {why}")
         }
@@ -145,6 +164,10 @@ fn undo(all: &[Shown]) -> String {
         (
             any(|seen| matches!(seen, Seen::Other(Item::PutAway(_)))),
             "`muninn skill restore NAME --by YOU` brings back a skill",
+        ),
+        (
+            any(|seen| matches!(seen, Seen::Other(Item::Merged(..)))),
+            "`muninn skill undo NAME VERSION --by YOU` takes merged skills apart",
         ),
         (
             any(open),
@@ -188,6 +211,12 @@ fn item(seen: &Seen) -> Value {
         }),
         Seen::Other(Item::SummedUp(period)) => json!({"what": "summed up", "period": period}),
         Seen::Other(Item::PutAway(name)) => json!({"what": "put away", "skill": name}),
+        Seen::Other(Item::Merged(both, into)) => {
+            json!({"what": "merged skills", "skills": merged(both, into)})
+        }
+        Seen::Other(Item::LeftSkills(why)) => {
+            json!({"what": "left", "id": "skills that overlap", "why": why})
+        }
         Seen::Other(Item::Left(what, why) | Item::LeftPeriod(what, why)) => {
             json!({"what": "left", "id": what, "why": why})
         }

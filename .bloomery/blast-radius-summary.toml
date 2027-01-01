@@ -52,7 +52,7 @@ rdeps = 11
 rdeps = 3
 
 [crates."muninn-skill"]
-rdeps = 4
+rdeps = 6
 
 [crates."muninn-store"]
 rdeps = 12

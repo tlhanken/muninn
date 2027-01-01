@@ -154,6 +154,7 @@ fn look(args: &Args, words: &[&str]) -> Found {
         | ["dream", "log"] => read(args, words)?,
         ["remind", _] | ["reminders"] | ["done", _] => remind(args, words)?,
         ["keep", _] | ["kept"] => keep(args, words)?,
+        ["skill", "overlaps"] | ["skill", "merge", _, _] => merge_skills(args, words)?,
         ["skills"] | ["skill", ..] => skill(args, words)?,
         _ => return Ok(None),
     };
@@ -218,10 +219,29 @@ fn skill(args: &Args, words: &[&str]) -> Outcome {
         ["skill", "keep", name] => skills.keep(name, by()?)?,
         ["skill", "restore", name] => skills.restore(name, by()?)?,
         _ => {
-            let message = "a skill can be shown, added, undone, confirmed, kept or restored";
+            let message =
+                "a skill can be shown, added, undone, confirmed, kept, merged or restored";
             return Err(Failure::Usage(message.to_owned()));
         }
     })
+}
+
+/// Skills that overlap. The home is not locked while a model thinks.
+fn merge_skills(args: &Args, words: &[&str]) -> Outcome {
+    let visit = args.visit("command line".to_owned())?;
+    let home = args.home()?;
+    let ["skill", "merge", one, other] = words else {
+        return Ok(muninn_by_hand::overlaps(&home, &visit)?);
+    };
+    let model = args.model(&home.root().join("registry/model.toml"))?;
+    let asked = (&model as &dyn Model, args.require("by")?);
+    Ok(muninn_by_hand::merge_skills(
+        &home,
+        &visit,
+        [one, other],
+        asked,
+        now(),
+    )?)
 }
 
 /// Commands whose answer depends on who will see it.

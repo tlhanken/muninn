@@ -4,6 +4,7 @@ muninn-disk = { workspace = true }
 muninn-format = { workspace = true }
 muninn-model = { workspace = true }
 muninn-rank = { workspace = true }
+muninn-skill = { workspace = true }
 muninn-store = { workspace = true }
 muninn-transcript = { workspace = true }
 muninn-vocab = { workspace = true }

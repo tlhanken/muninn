@@ -84,11 +84,18 @@ Skills. --people and --by work as above.
                                        the sandbox use what one inside it learned, and
                                        skill add NAME.md or NAME/SKILL.md [--level LEVEL], to
                                        add your own. These five need --by ID.
+  skill overlaps --people ID,ID [--clearance LEVEL]
+                                       List pairs of skills that share many words
+  skill merge NAME OTHER --by ID --people ID,ID [--clearance LEVEL] [--model FILE]
+                                       Ask a model whether two belong together, and make them
+                                       one if so. skill undo takes them apart again
   tidy                                 Put away skills nobody used for 30 days
 
 Librarian. Run `dream` once a day.
   dream [--model FILE]                 File what is waiting, sum up months that are over, look
                                        for pages about the same thing, put away unused skills.
+                                       With `merge_skills = true` in registry/model.toml it also
+                                       merges skills that overlap.
                                        dream log --people ID,ID [--clearance LEVEL] [--limit N]
                                        shows what the latest dreams did, and how to undo it
   review --by ID                       What only you can decide. Then: review accept ID, review

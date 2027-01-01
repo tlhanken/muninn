@@ -190,6 +190,17 @@ fn history(page: &Page, current: u32) -> String {
     for quote in &page.because {
         let _ = writeln!(text, "      \"{}\" ({})", quote.words, quote.entry);
     }
+    if !page.merged.is_empty() {
+        let (from, name, version) = (page.merged.join(" and "), &page.name, page.version);
+        let _ = writeln!(text, "      merged from {from}");
+        for part in &page.left_out {
+            let _ = writeln!(text, "      left out, because it is there twice: {part}");
+        }
+        let _ = writeln!(
+            text,
+            "      `muninn skill undo {name} {version} --by YOU` takes them apart"
+        );
+    }
     text
 }
 
@@ -202,5 +213,7 @@ fn version(page: &Page) -> Value {
         "at": page.at.map(|at| at.to_string()),
         "text": page.text,
         "because": page.because.iter().map(quote).collect::<Vec<_>>(),
+        "merged from": page.merged,
+        "left out": page.left_out,
     })
 }

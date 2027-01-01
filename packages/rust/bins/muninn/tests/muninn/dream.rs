@@ -149,3 +149,77 @@ fn a_dream_ends_with_a_question() {
         json!([])
     );
 }
+
+#[cfg_attr(any(), bloomery("MUNINN-SKILL-MERGE-001"))]
+#[cfg_attr(any(), bloomery("MUNINN-LIBRARIAN-DREAM-003"))]
+#[test]
+fn a_dream_merges_skills_only_when_it_is_told_to() {
+    let household = Household::new();
+    let skill = |name: &str, about: &str, text: &str| {
+        let because = ["Always close the valve"];
+        json!({"name": name, "about": about, "text": text, "because": because})
+    };
+    let said =
+        json!({"messages": [{"key": "e1", "by": "person", "text": "Always close the valve"}]});
+    let pump = skill("pump", "Restart the garden pump", "Close the valve.\n");
+    let hose = skill(
+        "hose",
+        "Roll up the garden pump hose",
+        "Close the valve.\n\nRoll it up.\n",
+    );
+    let calls = [
+        ("save_messages", said),
+        ("write_skill", pump),
+        ("write_skill", hose),
+    ];
+    let answers = talk(&household, &["--vouch"], &calls);
+    assert!(answers.iter().all(|(failed, _)| !failed), "{answers:?}");
+    let open = asked(
+        &household,
+        &["skill", "overlaps", "--people", "p_robin,a_muninn"],
+    );
+    assert_eq!(open["pairs"], json!([]));
+    let pairs = asked(&household, &[&["skill", "overlaps"], &ALL[..]].concat());
+    assert_eq!(pairs["pairs"].as_array().map(Vec::len), Some(1));
+
+    let union = json!({
+        "verdict": "one", "name": "garden-pump", "about": "Garden pump and hose",
+        "same": [{"second": 0, "first": 0}],
+    });
+    let (address, served) = provider(vec![
+        json!({"entities": [], "facts": [], "relations": []}),
+        union,
+    ]);
+    let settings = |more: &str| {
+        let settings = format!(
+            "address = \"{address}\"\nmodel = \"standin\"\nclearance = \"private\"\n\
+             daily_limit_usd = 0.5\ninput_usd = 1.0\noutput_usd = 1.0\n{more}"
+        );
+        fs::write(household.path("home/registry/model.toml"), settings).expect("the settings");
+    };
+    settings("");
+    assert_eq!(asked(&household, &["dream"])["merged skills"], json!([]));
+    settings("merge_skills = true\n");
+    let merged = asked(&household, &["dream"])["merged skills"].clone();
+    assert_eq!(merged[0]["into"], "garden-pump", "{merged}");
+    let questions = served.join().expect("questions");
+    assert!(questions[1].contains("Roll it up."));
+
+    let log = household.ok(&[&["dream", "log"], &ALL[..]].concat(), "");
+    assert!(
+        log.contains("into garden-pump") && log.contains("skill undo"),
+        "{log}"
+    );
+    let shown = household.ok(&[&["skill", "show", "garden-pump"], &ALL[..]].concat(), "");
+    assert!(shown.contains("merged from") && shown.contains("there twice: Close the valve."));
+    let by = ["--by", "p_robin"];
+    household.ok(
+        &[&["skill", "undo", "garden-pump", "1"], &by[..], &ALL[..]].concat(),
+        "",
+    );
+    let skills = asked(&household, &[&["skills"], &ALL[..]].concat());
+    assert_eq!(skills["skills"].as_array().map(Vec::len), Some(2));
+    let again = [&["skill", "merge", "pump", "hose"], &by[..], &ALL[..]].concat();
+    let (status, _, why) = household.run(&again, "");
+    assert!(status == 2 && why.contains("taken apart"), "{why}");
+}

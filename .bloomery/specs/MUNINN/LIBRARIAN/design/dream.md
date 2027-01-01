@@ -1,6 +1,6 @@
 # Dream
 
-`muninn dream` closes conversations that ended without a goodbye, puts away unused skills, files what is waiting, sums up months and years, and looks for pages about the same thing. A timer should run it once a day. `integrations/systemd` has one for Linux that dreams at 4:00 local time, and nothing turns it on by itself. Every step can be done again, so a dream that was cut off or ran twice does no harm.
+`muninn dream` closes conversations that ended without a goodbye, puts away unused skills, files what is waiting, sums up months and years, looks for pages about the same thing, and [merges skills](../../SKILL/design/merging.md) if the owner turned that on. A timer should run it once a day. `integrations/systemd` has one for Linux that dreams at 4:00 local time, and nothing turns it on by itself. Every step can be done again, so a dream that was cut off or ran twice does no harm.
 
 Without a model only the first two are done. What the daily limit or an answer that makes no sense leaves is done in the next dream, and the rest goes on. Any other problem ends the dream. The home is locked only while files are read and written, so people can go on talking.
 

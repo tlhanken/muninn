@@ -137,6 +137,10 @@ impl Model for Cloud {
         self.settings.keep_questions
     }
 
+    fn merges_skills(&self) -> bool {
+        self.settings.merge_skills
+    }
+
     fn ask(&self, ask: &Ask<'_>) -> Result<Reply> {
         let body = self.body(ask)?.to_string();
         let mut tries = 1;

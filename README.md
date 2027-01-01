@@ -67,6 +67,11 @@ The model is named in `registry/model.toml` in the home. For a cloud model:
 to a model on your own computer. The key file holds just the key and has to be
 `chmod 600`. For another model, change this file.
 
+Agents may learn two skills about the same work. With `merge_skills = true`, a dream asks the
+model about pairs that look alike and makes one of two. It is off until you turn it on.
+`muninn skill overlaps` lists the pairs without a model, and `muninn skill undo` takes two apart
+again.
+
 To find out why an answer was bad, add `keep_questions = true`. Full questions and answers
 are then kept for 14 days in `questions.kept` in the home, and hold what people said.
 Each prompt is in `registry/prompts`.

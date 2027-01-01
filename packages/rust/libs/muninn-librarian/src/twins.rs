@@ -13,10 +13,10 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use crate::Dream;
 use crate::proposal::{Proposal, proposals_in};
 use crate::source::{Said, facts, forgotten, relations};
 use crate::summary::hex;
+use crate::{Dream, Waits};
 
 /// The most pairs in one space and dream.
 pub(crate) const MOST: usize = 30;
@@ -60,12 +60,15 @@ pub(crate) fn propose(
         let shown: Vec<_> = pairs.iter().map(|twins| &twins.shown).collect();
         let facts = pairs.iter().flat_map(|twins| twins.facts.clone());
         let same = ask(&shown, facts.collect(), asker);
-        let Some(same) = dream.note(asker, (space.name(), None), same)? else {
+        let Some(same) = dream.note(asker, (space.name(), Waits::Pages), same)? else {
             continue;
         };
         let lock = home.lock()?;
         let fresh = asker.check(&lock);
-        if dream.note(asker, (space.name(), None), fresh)?.is_none() {
+        if dream
+            .note(asker, (space.name(), Waits::Pages), fresh)?
+            .is_none()
+        {
             continue;
         }
         for (_, twins) in pairs.iter().enumerate().filter(|(n, _)| same.contains(n)) {
