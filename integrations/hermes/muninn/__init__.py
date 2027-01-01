@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import shutil
 import threading
 import time
@@ -18,7 +19,7 @@ import uuid
 from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from hermes_sdk import Plugin
 from hermes_sdk.memory import MemoryProvider, RecallStatus, spawn_context_thread
@@ -34,12 +35,20 @@ DEFAULTS = Path(__file__).parent / "defaults.json"
 LEVELS = ["open", "private", "keep-local"]
 # Where whoever types is the owner of this computer. A web hook has no user either, but is nobody.
 OWN_PLATFORMS = {"cli", "tui", "gui", "desktop", "acp", "local"}
-# Hermes puts the files named with @ below this line, in the message itself.
-ATTACHED = "--- Attached Context ---"
+# Hermes puts files, quotes and notes into the message itself, each below such a line.
+ADDED = ("[", "--- ")
 # Hermes waits 8 seconds for what is offered, and no longer.
 RECALL_SECONDS = 6
 SAVE_SECONDS = 20
 GOODBYE_SECONDS = 4
+
+
+class Author(NamedTuple):
+    """Who wrote a turn, as Hermes says it."""
+
+    id: str | None = None
+    name: str | None = None
+    is_bot: bool = False
 
 
 class MuninnProvider(MemoryProvider):
@@ -52,8 +61,7 @@ class MuninnProvider(MemoryProvider):
         self._chat: str | None = None
         self._is_direct = True
         self._user: str | None = None
-        # Who wrote the turn that is going on, and whether that is a bot.
-        self._author: tuple[str | None, bool] = (None, False)
+        self._author = Author()
         self._project: str | None = None
         self._store: Any = None
         self._problem = ""
@@ -120,16 +128,17 @@ class MuninnProvider(MemoryProvider):
         spawn_context_thread(self.flush, name="muninn-flush").start()
 
     def on_turn_start(
-        self, turn_number: int, message: Any, author_id: Any = None, author_is_bot: bool = False, **kwargs: Any
+        self, turn_number: int, message: Any, author_id: Any = None, author_name: Any = None, author_is_bot: bool = False, **kwargs: Any
     ) -> None:
-        self._author = (_text(author_id), bool(author_is_bot))
+        self._author = Author(_text(author_id), _text(author_name), bool(author_is_bot))
         self._offered = 0
 
     def system_prompt_block(self) -> str:
         if self._problem:
             # Hermes shows no warning from here in every program it has.
             return f"The memory Muninn is off. Tell the person once, with the reason: {self._problem}"
-        people = self._people(self._author)
+        # Nobody has written yet. Whoever opened the conversation is in the chat.
+        people = self._people(self._author if self._author.id else Author(self._user))
         if people is None:
             return ""
         try:
@@ -172,14 +181,15 @@ class MuninnProvider(MemoryProvider):
         turn_author: dict[str, Any] | None = None,
     ) -> None:
         # Not the one from `on_turn_start`, because somebody else may have begun the next turn.
-        author = (_text((turn_author or {}).get("id")), bool((turn_author or {}).get("is_bot")))
+        given = turn_author or {}
+        author = Author(_text(given.get("id")), _text(given.get("name")), bool(given.get("is_bot")))
         people = self._people(author)
         if people is None:
             return
         # What a tool call saved already has the same key, and is passed over.
         asked = self._asked.pop(user_content, None) or (uuid.uuid4().hex, _now())
         turn = [
-            self._question(user_content, asked, _kind(user_content, messages), author),
+            self._question(user_content, asked, _began(user_content, messages), author),
             {"key": uuid.uuid4().hex, "by": "agent", "text": assistant_content, "at": _now()},
         ]
         self._save([message for message in turn if message["text"].strip()], people, session_id)
@@ -226,20 +236,19 @@ class MuninnProvider(MemoryProvider):
 
     # Who is here.
 
-    def _people(self, author: tuple[str | None, bool]) -> list[str] | None:
+    def _people(self, author: Author) -> list[str] | None:
         """Everyone in the chat, or None when unsure.
 
         A wrong guess would show one person's memories to another, so an unknown
         chat or speaker is neither saved nor offered anything.
         """
-        is_bot = author[1]
-        if self._reach is None or is_bot:
+        if self._reach is None or author.is_bot:
             return None
         if isinstance(self._reach, Gate):
             # Gate knows who is present, and it is nobody from a chat.
             return [] if self._platform in OWN_PLATFORMS else None
         speaker = self._speaker(author)
-        people = self._settings.get("chats", {}).get(self._chat, [])
+        people = self._settings.get("chats", {}).get(f"{self._platform}:{self._chat}", [])
         if self._platform in OWN_PLATFORMS or (self._is_direct and not people):
             people = [speaker]
         if speaker is None or speaker not in people:
@@ -247,19 +256,38 @@ class MuninnProvider(MemoryProvider):
             return None
         return sorted({*people, self._settings["agent"]})
 
-    def _speaker(self, author: tuple[str | None, bool]) -> str | None:
+    def _speaker(self, author: Author) -> str | None:
         if self._platform in OWN_PLATFORMS:
             return self._settings.get("owner")
-        return self._settings.get("people", {}).get(author[0] or self._user)
+        # In a group, a turn that names nobody could be anybody's.
+        account = author.id or (self._user if self._is_direct else None)
+        return self._settings.get("people", {}).get(f"{self._platform}:{account}")
 
     # Saving.
 
-    def _question(self, text: str, asked: tuple[str, str], by: str, author: tuple[str | None, bool]) -> dict[str, Any]:
-        message = {"key": asked[0], "by": by, "text": text, "at": asked[1]}
+    def _question(self, text: str, asked: tuple[str, str], is_typed: bool | None, author: Author) -> dict[str, Any]:
+        """`is_typed` is None for what Hermes wrote itself."""
+        if is_typed is None:
+            return {"key": asked[0], "by": "tool", "text": text, "at": asked[1]}
+        words = self._typed(text, author) if is_typed else None
+        message = {"key": asked[0], "by": "person" if words else "pasted", "text": words or text, "at": asked[1]}
         person = self._speaker(author)
-        if by != "tool" and person and isinstance(self._reach, Direct):
+        if person and isinstance(self._reach, Direct):
             message["person"] = person
         return message
+
+    def _typed(self, text: str, author: Author) -> str | None:
+        """The words of the person, or None if words of others may be among them.
+
+        Muninn tells typing from pasting by the length, and needs no help with that.
+        """
+        if self._platform in OWN_PLATFORMS:
+            return None if any(line.startswith(ADDED) for line in text.splitlines()) else text
+        # In a group, Hermes puts the name before the message.
+        name = re.escape(" ".join("".join(c for c in author.name or "" if c not in "[]|").split()))
+        words = re.sub(rf"\A\[{name}( \| Slack user <@\w+>)?\] ", "", text) if name else text
+        # A chat app adds quotes, forwards and files in ways of its own, but always on lines of their own.
+        return None if len(words.strip().splitlines()) != 1 or words.startswith(ADDED) else words
 
     def _save_question(self, people: list[str]) -> bool:
         """Saves what the person typed in this turn before the turn is over."""
@@ -269,7 +297,7 @@ class MuninnProvider(MemoryProvider):
         if not self._asked or not typed or typed[-1] != next(reversed(self._asked)):
             return False
         text = typed[-1]
-        self._save([self._question(text, self._asked[text], _by_length(text), self._author)], people)
+        self._save([self._question(text, self._asked[text], True, self._author)], people)
         return self.flush(RECALL_SECONDS)
 
     def _save(self, messages: list[dict[str, Any]], people: list[str], session: str = "") -> None:
@@ -342,6 +370,11 @@ class MuninnProvider(MemoryProvider):
                 raise ValueError("there is no key for Gate in the environment")
             return Gate(settings["gate"], key)
         settings.setdefault("agent", "a_hermes")
+        for key in ("people", "chats"):
+            # The same number can be somebody else on another platform.
+            bare = [name for name in settings.get(key, {}) if not re.fullmatch(r"[a-z_]+:.+", name)]
+            if bare:
+                raise ValueError(f"`{key}` in {SETTINGS} names {bare[0]} without its platform, such as telegram:{bare[0]}")
         missing = [name for name in ("home", "owner") if not settings.get(name)]
         if missing:
             raise ValueError(f"{SETTINGS} does not say {' or '.join(missing)}")
@@ -357,18 +390,13 @@ class MuninnProvider(MemoryProvider):
         return Direct(command, home, settings["agent"], clearance)
 
 
-def _kind(text: str, messages: list[dict[str, Any]] | None) -> str:
-    """Whether a person typed this. Hermes also begins turns by itself, such as when a
-    program in the background has finished, and marks those messages."""
+def _began(text: str, messages: list[dict[str, Any]] | None) -> bool | None:
+    """Whether a person began this turn. Hermes also begins some by itself, such as when a
+    program in the background has finished, and marks those: None. False when unsure."""
     for message in reversed(messages or []):
         if message.get("role") == "user" and text in _flatten(message.get("content")):
-            return "tool" if message.get("display_kind") else _by_length(text)
-    return "pasted"
-
-
-def _by_length(text: str) -> str:
-    # Muninn tells typing from pasting by the length, and needs no help with that.
-    return "pasted" if ATTACHED in text else "person"
+            return None if message.get("display_kind") else True
+    return False
 
 
 def _flatten(content: Any) -> str:

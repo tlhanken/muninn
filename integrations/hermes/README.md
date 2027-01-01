@@ -38,8 +38,8 @@ in `config.yaml`, and write `$HERMES_HOME/muninn.json`:
       "agent": "a_hermes",
       "owner": "p_robin",
       "clearance": "private",
-      "people": {"123456": "p_robin", "234567": "p_sam"},
-      "chats": {"-100200": ["p_robin", "p_sam"]}
+      "people": {"telegram:123456": "p_robin", "telegram:234567": "p_sam"},
+      "chats": {"telegram:-100200": ["p_robin", "p_sam"]}
     }
 
 ## First steps
@@ -57,13 +57,20 @@ its own, and goes on doing so.
 ## Settings
 
 - `owner` is who types on the command line.
-- `people` gives the Muninn ID of each account that sends direct messages.
+- `people` gives the Muninn ID of each account that sends messages, as `platform:account`.
+  The same account on another platform can be somebody else.
 - `chats` lists everyone in each group chat. A chat or speaker that is not listed
   is neither saved nor offered anything, because a wrong guess would show one
   person's memories to another. The same holds for bots, web hooks and scheduled jobs.
 - `clearance` says what the model may read. Leave it out, and only entries marked
   `open` are offered. Use `private` for a provider that keeps no data, and
   `keep-local` only for a model on your own hardware.
+
+In a chat app, only a message of a single line counts as typed by you. Hermes puts quotes,
+forwarded texts, files and what others said before into the message itself, on lines of
+their own, so a longer message is saved as pasted: a search finds it, and nothing becomes a
+fact without your `muninn confirm`. One thing cannot be told apart: Telegram says that a
+text was forwarded, and Hermes does not pass that on. A forwarded single line counts as yours.
 
 Turns wait in `$HERMES_HOME/muninn-queue/` until Muninn has them. A file that ends
 in `.refused` holds a turn that Muninn would not take. The log says why.
