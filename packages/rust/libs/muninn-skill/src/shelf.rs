@@ -303,8 +303,12 @@ impl<'a> Shelf<'a> {
         let skill = self.find(name)?;
         let why = match skill.log.put_away() {
             None => return Ok(skill),
-            Some(Event::Removed) => "was undone",
-            Some(_) => "was put away because nobody used it",
+            Some(Event::Removed) => "was undone".to_owned(),
+            Some(Event::Merged) => {
+                let name = Log::part_of(&skill.folder)?.unwrap_or_default();
+                format!("is part of skill `{name}` now. Use that one")
+            }
+            Some(_) => "was put away because nobody used it".to_owned(),
         };
         let message = format!("skill `{name}` {why}. A person can bring it back");
         Err(Error::Refused("PutAway", message))
@@ -396,7 +400,7 @@ pub(crate) fn numbers(folder: &Path) -> Result<Vec<u32>> {
     Ok(numbers)
 }
 
-fn names(space: &Space) -> Result<Vec<String>> {
+pub(crate) fn names(space: &Space) -> Result<Vec<String>> {
     let mut names = listed(&space.path().join("skills"))?;
     names.retain(|name| is_name(name));
     names.sort();

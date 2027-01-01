@@ -13,8 +13,8 @@ use serde::Deserialize;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
-use crate::Dream;
 use crate::source::{Group, Said, facts, forgotten, is_summary};
+use crate::{Dream, Waits};
 
 /// Fewer facts are quicker to read than their summary.
 const FEWEST: usize = 5;
@@ -65,7 +65,8 @@ pub(crate) fn sum_up(
             for period in periods {
                 let done = one(home, &space, &period, asker, now);
                 // Another month may go better.
-                let done = dream.note(asker, (space.name(), Some(&period)), done)?;
+                let done =
+                    dream.note(asker, (space.name(), Waits::Period(period.clone())), done)?;
                 if done == Some(true) {
                     dream.summed_up.push((space.name().to_owned(), period));
                 }

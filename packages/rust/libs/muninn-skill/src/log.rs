@@ -25,7 +25,9 @@ pub(crate) enum Event {
     Removed,
     /// It was put away because nobody used it.
     Archived,
-    /// A person brought it back.
+    /// It became part of another skill.
+    Merged,
+    /// It came back, by a person or because a merge was undone.
     Restored,
     /// A person wants it kept, used or not.
     Kept,
@@ -41,6 +43,7 @@ impl Event {
             "failed" => Self::Failed,
             "removed" => Self::Removed,
             "archived" => Self::Archived,
+            "merged" => Self::Merged,
             "restored" => Self::Restored,
             "kept" => Self::Kept,
             _ => {
@@ -63,6 +66,7 @@ impl Event {
             Self::Undone(version) => format!("undone:{version}"),
             Self::Removed => "removed".to_owned(),
             Self::Archived => "archived".to_owned(),
+            Self::Merged => "merged".to_owned(),
             Self::Restored => "restored".to_owned(),
             Self::Kept => "kept".to_owned(),
             Self::Confirmed(version) => format!("confirmed:{version}"),
@@ -115,6 +119,13 @@ impl Log {
         Ok(file::read(&path)?.lines().any(|line| line.ends_with(&end)))
     }
 
+    /// The skill that this one became part of the last time.
+    pub(crate) fn part_of(folder: &Path) -> Result<Option<String>> {
+        let text = file::read(&folder.join(FILE))?;
+        let name = |line: &str| Some(line.rsplit_once(" into:")?.1.to_owned());
+        Ok(text.lines().rev().find_map(name))
+    }
+
     pub(crate) fn count(&self, event: Event) -> usize {
         self.0.iter().filter(|(_, e)| *e == event).count()
     }
@@ -126,8 +137,12 @@ impl Log {
 
     /// Why it is not in use, if it is not.
     pub(crate) fn put_away(&self) -> Option<Event> {
-        let state =
-            |event: &Event| matches!(event, Event::Archived | Event::Removed | Event::Restored);
+        let state = |event: &Event| {
+            matches!(
+                event,
+                Event::Archived | Event::Removed | Event::Merged | Event::Restored
+            )
+        };
         let last = self.0.iter().map(|(_, event)| *event).rfind(state);
         last.filter(|event| *event != Event::Restored)
     }

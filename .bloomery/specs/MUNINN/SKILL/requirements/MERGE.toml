@@ -1,0 +1,51 @@
+schema_version = 1
+group = "MERGE"
+
+[[requirements]]
+id = "MUNINN-SKILL-MERGE-001"
+title = "Merging waits for the owner"
+manual = false
+design = "design/merging.md"
+ears = { type = "optional", feature = "the owner turned on merging in the settings of the model", system = "dream", action = "merge skills that overlap, and say so in its log" }
+
+[[requirements]]
+id = "MUNINN-SKILL-MERGE-002"
+title = "A merge adds nothing and drops only what is there twice"
+manual = false
+design = "design/merging.md"
+ears = { type = "unwanted_behavior", trigger = "the answer of a model brings in a word that neither skill has, or a part of one skill is not word for word in the other", system = "skill shelf", action = "refuse the word and keep the part" }
+
+[[requirements]]
+id = "MUNINN-SKILL-MERGE-003"
+title = "A merge can be undone"
+manual = false
+design = "design/merging.md"
+ears = { type = "event", trigger = "a merge is undone", system = "skill shelf", action = "put both skills in use again as they were" }
+
+[[requirements]]
+id = "MUNINN-SKILL-MERGE-004"
+title = "What people wrote or kept is not merged"
+manual = false
+design = "design/merging.md"
+ears = { type = "unwanted_behavior", trigger = "a person wrote, changed or wants to keep one of two skills", system = "skill shelf", action = "leave both as they are" }
+
+[[requirements]]
+id = "MUNINN-SKILL-MERGE-005"
+title = "Only skills for the same readers are merged"
+manual = false
+design = "design/merging.md"
+ears = { type = "ubiquitous", system = "skill shelf", action = "merge only skills of one space, one level and one side of Gate that the same members can see" }
+
+[[requirements]]
+id = "MUNINN-SKILL-MERGE-006"
+title = "Two versions are compared once"
+manual = false
+design = "design/merging.md"
+ears = { type = "event", trigger = "a model has compared two skills", system = "skill shelf", action = "not ask about them again until one of them changes" }
+
+[[requirements]]
+id = "MUNINN-SKILL-MERGE-007"
+title = "Code that does not end swallows nothing"
+manual = false
+design = "design/merging.md"
+ears = { type = "unwanted_behavior", trigger = "one of two skills has code that does not end", system = "skill shelf", action = "leave both as they are" }

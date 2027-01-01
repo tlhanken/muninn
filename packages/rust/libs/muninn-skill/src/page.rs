@@ -52,6 +52,10 @@ pub struct Page {
     pub key: Option<String>,
     /// What it was learned from.
     pub because: Vec<Quote>,
+    /// The skills it was made of, as `NAME@VERSION`, when Muninn merged two.
+    pub merged: Vec<String>,
+    /// What the merge left out, because another part says the same.
+    pub left_out: Vec<String>,
 }
 
 impl Page {
@@ -99,6 +103,8 @@ impl Page {
                 .into_iter()
                 .filter_map(quote)
                 .collect(),
+            merged: header.list("merged"),
+            left_out: header.list("left_out"),
         };
         page.validate()?;
         Ok(page)
@@ -166,6 +172,14 @@ impl Display for Page {
             for quote in &self.because {
                 let line = format!("{}: {}", quote.entry, quote.words);
                 writeln!(f, "  - {}", quoted(&line))?;
+            }
+        }
+        for (field, list) in [("merged", &self.merged), ("left_out", &self.left_out)] {
+            if !list.is_empty() {
+                writeln!(f, "{field}:")?;
+            }
+            for item in list {
+                writeln!(f, "  - {}", quoted(item))?;
             }
         }
         write!(f, "---\n\n{}", self.text)

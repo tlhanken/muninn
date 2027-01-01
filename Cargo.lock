@@ -1550,6 +1550,7 @@ dependencies = [
  "muninn-history",
  "muninn-index",
  "muninn-librarian",
+ "muninn-model",
  "muninn-offer",
  "muninn-remind",
  "muninn-skill",
@@ -1671,6 +1672,7 @@ dependencies = [
  "muninn-format",
  "muninn-model",
  "muninn-rank",
+ "muninn-skill",
  "muninn-store",
  "muninn-transcript",
  "muninn-vocab",
@@ -1717,6 +1719,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "muninn-parts"
+version = "0.1.0"
+
+[[package]]
 name = "muninn-qmd"
 version = "0.1.0"
 dependencies = [
@@ -1751,6 +1757,7 @@ version = "0.1.0"
 dependencies = [
  "muninn-disk",
  "muninn-format",
+ "muninn-parts",
  "muninn-rank",
  "muninn-store",
  "muninn-transcript",

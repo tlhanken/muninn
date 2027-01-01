@@ -186,6 +186,11 @@ impl<'a> Eyes<'a> {
         Ok(found)
     }
 
+    fn sees_skill(&self, space: &Space, name: &str) -> bool {
+        let skill = self.shelf.find(name);
+        skill.is_ok_and(|skill| skill.space.name() == space.name())
+    }
+
     /// What may be seen of a dream, or `None` when that is nothing.
     fn look(
         &self,
@@ -218,11 +223,15 @@ impl<'a> Eyes<'a> {
                 }
                 Item::Left(episode, _) => self.episodes.contains(&key(episode)),
                 Item::SummedUp(period) => self.pages.contains(&key(period)),
-                Item::PutAway(name) => {
-                    let skill = self.shelf.find(name);
-                    skill.is_ok_and(|skill| skill.space.name() == space.name())
+                Item::PutAway(name) => self.sees_skill(space, name),
+                Item::Merged([one, other], into) => {
+                    let mut all = [one, other, into].into_iter();
+                    all.all(|name| self.sees_skill(space, name))
                 }
-                Item::LeftPeriod(..) | Item::LeftPairs(_) | Item::Asked(_) => everything,
+                Item::LeftPeriod(..)
+                | Item::LeftPairs(_)
+                | Item::LeftSkills(_)
+                | Item::Asked(_) => everything,
             };
             may.then_some(Seen::Other(item))
         };

@@ -144,6 +144,8 @@ impl Shelf<'_> {
             let message = format!("version {} of `{name}` is in use", skill.page.version);
             return refuse("MovedOn", message);
         }
+        // First, so that nothing is out of reach when this is cut short.
+        self.part(&skill, by, now)?;
         if let Some(before) = skill.page.replaces {
             let text = file::read_bytes(&version_path(&skill.folder, before))?;
             // The log comes first. If the file is not replaced after that,
@@ -210,10 +212,17 @@ fn blank(draft: &Draft) -> Page {
         trust: Trust::Trusted,
         key: draft.key.clone(),
         because: Vec::new(),
+        merged: Vec::new(),
+        left_out: Vec::new(),
     }
 }
 
-fn write(space: &Space, old: Option<&Skill>, mut page: Page, now: Timestamp) -> Result<Written> {
+pub(crate) fn write(
+    space: &Space,
+    old: Option<&Skill>,
+    mut page: Page,
+    now: Timestamp,
+) -> Result<Written> {
     let folder = folder(space, &page.name);
     if old.is_none() && folder.exists() {
         // It cannot be seen from here, or the name was undone.
@@ -227,7 +236,8 @@ fn write(space: &Space, old: Option<&Skill>, mut page: Page, now: Timestamp) -> 
     page.description = description;
     page.version = numbers(&folder)?.last().map_or(1, |last| last + 1);
     page.replaces = old.map(|old| old.page.version);
-    page.created = old.map_or(Some(now), |old| old.page.created);
+    let created = old.map_or(Some(now), |old| old.page.created);
+    page.created = page.created.or(created);
     page.at = Some(now);
     page.validate()?;
     let versions = folder.join("versions");

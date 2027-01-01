@@ -4,17 +4,20 @@
 //!
 //! - `skills/NAME/skill.md` is the skill as it is used now.
 //! - `skills/NAME/versions/N.md` is every version there ever was.
-//! - `skills/NAME/log.md` says when it was used, undone or put away.
+//! - `skills/NAME/log.md` says when it was used, undone, merged or put away.
+//! - `skills/compared.md` names the pairs that a model has looked at.
 //!
 //! Nothing about a skill is kept anywhere else.
 
 mod log;
+mod merge;
 mod outside;
 mod page;
 mod shelf;
 mod tools;
 mod write;
 
+pub use merge::{Overlap, Union, overlaps};
 pub use page::{LONGEST_DESCRIPTION, LONGEST_TEXT, Page, Quote};
 pub use shelf::{ARCHIVED_AFTER, Listed, STALE_AFTER, Shelf, Side, Skill, tidy};
 pub use tools::{Caller, call, described};

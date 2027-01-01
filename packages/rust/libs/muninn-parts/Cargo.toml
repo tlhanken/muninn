@@ -1,0 +1,11 @@
+[dependencies]
+
+[lints]
+workspace = true
+
+[package]
+description = "Cuts a text into parts, and finds those that two texts share"
+edition.workspace = true
+license.workspace = true
+name = "muninn-parts"
+version.workspace = true

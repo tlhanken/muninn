@@ -11,5 +11,6 @@ description: |
 ## Design documents
 
 - [Learning](design/learning.md)
+- [Merging](design/merging.md)
 - [Skills](design/skills.md)
 - [Using](design/using.md)
