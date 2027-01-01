@@ -1,0 +1,26 @@
+[dependencies]
+muninn-catalog = { workspace = true }
+muninn-disk = { workspace = true }
+muninn-format = { workspace = true }
+muninn-index = { workspace = true }
+muninn-librarian = { workspace = true }
+muninn-model = { workspace = true }
+muninn-skill = { workspace = true }
+muninn-store = { workspace = true }
+muninn-transcript = { workspace = true }
+muninn-vocab = { workspace = true }
+rusqlite = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+tempfile = { workspace = true }
+
+[lints]
+workspace = true
+
+[package]
+description = "One dream a night, and a plain log of what each one did"
+edition.workspace = true
+license.workspace = true
+name = "muninn-dream"
+version.workspace = true

@@ -1503,10 +1503,10 @@ dependencies = [
  "muninn-by-hand",
  "muninn-catalog",
  "muninn-disk",
+ "muninn-dream",
  "muninn-eval",
  "muninn-format",
  "muninn-index",
- "muninn-librarian",
  "muninn-meaning",
  "muninn-model",
  "muninn-remind",
@@ -1545,6 +1545,7 @@ name = "muninn-by-hand"
 version = "0.1.0"
 dependencies = [
  "muninn-catalog",
+ "muninn-dream",
  "muninn-format",
  "muninn-history",
  "muninn-index",
@@ -1582,6 +1583,25 @@ dependencies = [
  "gix",
  "serde",
  "toml",
+]
+
+[[package]]
+name = "muninn-dream"
+version = "0.1.0"
+dependencies = [
+ "muninn-catalog",
+ "muninn-disk",
+ "muninn-format",
+ "muninn-index",
+ "muninn-librarian",
+ "muninn-model",
+ "muninn-skill",
+ "muninn-store",
+ "muninn-transcript",
+ "muninn-vocab",
+ "rusqlite",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

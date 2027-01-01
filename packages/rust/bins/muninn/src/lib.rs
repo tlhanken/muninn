@@ -86,9 +86,11 @@ Skills. --people and --by work as above.
                                        add your own. These five need --by ID.
   tidy                                 Put away skills nobody used for 30 days
 
-Librarian. Run `night` once a day.
-  night [--model FILE]                 File what is waiting, sum up months that are over, look
-                                       for pages about the same thing, put away unused skills
+Librarian. Run `dream` once a day.
+  dream [--model FILE]                 File what is waiting, sum up months that are over, look
+                                       for pages about the same thing, put away unused skills.
+                                       dream log --people ID,ID [--clearance LEVEL] [--limit N]
+                                       shows what the latest dreams did, and how to undo it
   review --by ID                       What only you can decide. Then: review accept ID, review
                                        refuse ID, or review undo ID to take a merge apart.
                                        review notes lists old notes nobody has confirmed

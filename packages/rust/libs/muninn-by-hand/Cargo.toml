@@ -1,5 +1,6 @@
 [dependencies]
 muninn-catalog = { workspace = true }
+muninn-dream = { workspace = true }
 muninn-format = { workspace = true }
 muninn-history = { workspace = true }
 muninn-index = { workspace = true }

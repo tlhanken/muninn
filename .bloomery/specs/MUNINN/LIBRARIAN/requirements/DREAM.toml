@@ -1,0 +1,44 @@
+schema_version = 1
+group = "DREAM"
+
+[[requirements]]
+id = "MUNINN-LIBRARIAN-DREAM-001"
+title = "One command dreams"
+manual = false
+design = "design/dream.md"
+ears = { type = "event", trigger = "a person or a timer starts a dream", system = "muninn command", action = "do all of the work and say what was done and what is left" }
+
+[[requirements]]
+id = "MUNINN-LIBRARIAN-DREAM-002"
+title = "Review shows what waits"
+manual = false
+design = "design/dream.md"
+ears = { type = "event", trigger = "a person reviews", system = "muninn command", action = "list the open proposals and the facts that something speaks against" }
+
+[[requirements]]
+id = "MUNINN-LIBRARIAN-DREAM-003"
+title = "Every dream is written down"
+manual = false
+design = "design/log.md"
+ears = { type = "event", trigger = "a dream ends, also because of a problem", system = "dream", action = "write into a plain file of each space what it did and left there, why, and what the model took" }
+
+[[requirements]]
+id = "MUNINN-LIBRARIAN-DREAM-004"
+title = "The log repeats nobody"
+manual = false
+design = "design/log.md"
+ears = { type = "ubiquitous", system = "dream log", action = "hold IDs and the names of files, and never what somebody or a model said" }
+
+[[requirements]]
+id = "MUNINN-LIBRARIAN-DREAM-005"
+title = "The log follows every rule"
+manual = false
+design = "design/log.md"
+ears = { type = "event", trigger = "someone reads the log", system = "dream log", action = "show only what a search could show these people at this clearance, without a hint at the rest" }
+
+[[requirements]]
+id = "MUNINN-LIBRARIAN-DREAM-006"
+title = "One thing left does not stop the rest"
+manual = false
+design = "design/dream.md"
+ears = { type = "unwanted_behavior", trigger = "the daily limit is reached or an answer makes no sense", system = "dream", action = "note what is left and go on with what needs no answer" }

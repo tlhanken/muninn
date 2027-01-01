@@ -2,43 +2,13 @@
 
 use std::fmt::Write as _;
 
-use muninn_librarian::{Night, Proposal, State, accept, proposals, refuse, undo};
+use muninn_librarian::{Proposal, State, accept, proposals, refuse, undo};
 use muninn_store::{Home, Locked, Result, Space};
 use muninn_transcript::{Entry, Timestamp};
 use muninn_vocab::{Flag, Origin, Trust};
 use serde_json::{Value, json};
 
 use crate::told::Told;
-
-/// What one night did.
-pub fn night(night: &Night) -> Told {
-    let filed = &night.filed;
-    let mut text = format!(
-        "{} conversations filed, {} new facts\n",
-        filed.episodes, filed.kept
-    );
-    for period in &night.summed_up {
-        let _ = writeln!(text, "summed up {period}");
-    }
-    let count = night.proposed.len();
-    if count > 0 {
-        let _ = writeln!(text, "{count} new proposals, see `muninn review`");
-    }
-    let failed = filed
-        .failed
-        .iter()
-        .map(|(file, why)| format!("{file}: {why}"));
-    let left: Vec<_> = failed.chain(night.left.iter().cloned()).collect();
-    for problem in &left {
-        let _ = writeln!(text, "left for another night: {problem}");
-    }
-    let _ = writeln!(text, "{}", muninn_catalog::dollars(night.cost));
-    let json = json!({
-        "episodes": filed.episodes, "new": filed.kept, "summed up": night.summed_up,
-        "proposed": night.proposed, "left": left, "cost_micros": night.cost,
-    });
-    Told::new(text, json).unless(!left.is_empty())
-}
 
 /// Everything that only this person can decide.
 pub fn review(home: &Locked<'_>, by: &str) -> Result<Told> {

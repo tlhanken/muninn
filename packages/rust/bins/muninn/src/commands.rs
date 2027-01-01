@@ -149,9 +149,9 @@ fn look(args: &Args, words: &[&str]) -> Found {
     let told = match words {
         ["people"] => muninn_by_hand::people(&args.home()?)?,
         ["spaces"] => muninn_by_hand::spaces(&args.home()?)?,
-        ["search" | "recall" | "show" | "timeline", _] | ["conversations" | "pages"] => {
-            read(args, words)?
-        }
+        ["search" | "recall" | "show" | "timeline", _]
+        | ["conversations" | "pages"]
+        | ["dream", "log"] => read(args, words)?,
         ["remind", _] | ["reminders"] | ["done", _] => remind(args, words)?,
         ["keep", _] | ["kept"] => keep(args, words)?,
         ["skills"] | ["skill", ..] => skill(args, words)?,
@@ -243,6 +243,7 @@ fn read(args: &Args, words: &[&str]) -> Outcome {
             let on = args.option("on");
             muninn_by_hand::timeline(&reader.index, &home, &visit, about, on)?.0
         }
+        ["dream", "log"] => muninn_by_hand::dream_log(&reader.index, &home, &visit, args.limit()?)?,
         ["conversations"] => reader.conversations()?,
         ["pages"] => reader.pages()?,
         _ => reader.show(words.last().unwrap_or(&""))?,
@@ -321,7 +322,7 @@ fn look_after(args: &Args, words: &[&str]) -> Found {
             store::restore(Path::new(backup), Path::new(folder))?;
             done(format!("restored to {folder}"))
         }
-        ["night"] => night(args)?,
+        ["dream"] => dream(args)?,
         ["review", ..] | ["known-for" | "who-knows", _] => librarian(args, words)?,
         ["ready"] => ready(args)?,
         _ => return Ok(None),
@@ -383,27 +384,14 @@ fn import(args: &Args, folder: &Path) -> Outcome {
 }
 
 /// Everything that is done once a day.
-fn night(args: &Args) -> Outcome {
+fn dream(args: &Args) -> Outcome {
     let home = args.home()?;
     let settings = home.root().join("registry/model.toml");
-    store::settle(&home.lock()?, now())?;
-    let unused = muninn_by_hand::tidy(&home.lock()?, now())?;
-    if args.option("model").is_none() && !settings.exists() {
-        let text = format!(
-            "{}no model is set up, so nothing else was done\n",
-            unused.text
-        );
-        return Ok(Told::new(
-            text,
-            json!({"put away": unused.json["put away"], "model": null}),
-        ));
-    }
-    let model = args.model(&settings)?;
-    let done = muninn_librarian::night(&home, &model, now())?;
-    let mut told = muninn_by_hand::night(&done);
-    told.text.insert_str(0, &unused.text);
-    told.json["put away"] = unused.json["put away"].clone();
-    Ok(told)
+    let asks = args.option("model").is_some() || settings.exists();
+    let model = asks.then(|| args.model(&settings)).transpose()?;
+    let model = model.as_ref().map(|model| model as &dyn Model);
+    let done = muninn_dream::dream(&home, model, now())?;
+    Ok(muninn_by_hand::dream(&done))
 }
 
 fn librarian(args: &Args, words: &[&str]) -> Outcome {

@@ -15,6 +15,7 @@ mod shelf;
 mod spending;
 
 use std::collections::BTreeSet;
+use std::ops::AddAssign;
 use std::path::{Path, PathBuf};
 
 use muninn_disk::{file, git};
@@ -34,6 +35,44 @@ use shelf::Shelf;
 /// The file next to a transcript that says how it was cataloged.
 const RECORD: &str = "catalog.md";
 
+/// What questions to a model took.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Usage {
+    /// Tokens read.
+    pub input: u64,
+    /// Tokens written.
+    pub output: u64,
+    /// Millionths of a dollar.
+    pub cost: u64,
+}
+
+impl AddAssign for Usage {
+    fn add_assign(&mut self, more: Self) {
+        self.input += more.input;
+        self.output += more.output;
+        self.cost += more.cost;
+    }
+}
+
+/// What became of one episode.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Filed {
+    /// The space it is in.
+    pub space: String,
+    /// Its ID.
+    pub episode: String,
+    /// The IDs of new facts and relations.
+    pub new: Vec<String>,
+    /// How many were known already.
+    pub repeated: usize,
+    /// How many items a check refused.
+    pub refused: usize,
+    /// What it took.
+    pub used: Usage,
+    /// Why it has to wait for another time: the name of the problem.
+    pub left: Option<&'static str>,
+}
+
 /// What one run did.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Summary {
@@ -47,6 +86,8 @@ pub struct Summary {
     pub refused: usize,
     /// Episodes to try again, with the reason.
     pub failed: Vec<(String, String)>,
+    /// The same for each episode.
+    pub each: Vec<Filed>,
     /// What it cost, in millionths of a dollar.
     pub cost: u64,
 }
@@ -81,20 +122,76 @@ pub fn catalog(home: &Home, model: &dyn Model, limit: usize, now: Timestamp) -> 
     let mut summary = Summary::default();
     let waiting = waiting(&home.lock()?)?;
     for episode in waiting.into_iter().take(limit) {
-        let mut asker = Asker::new(home, model, now);
-        let result = one(&mut asker, &episode, &mut summary);
-        summary.cost += asker.cost;
-        match result {
-            Ok(()) => {}
+        if let Err(error) = next(home, model, &episode, &mut summary, now)
             // Another episode may go better after an answer that made no sense.
-            Err(Error::Refused("ModelAnswer", reason)) => {
-                let name = episode.transcript.display().to_string();
-                summary.failed.push((name, reason));
-            }
-            Err(error) => return Err(error),
+            && error.code() != "ModelAnswer"
+        {
+            return Err(error);
         }
     }
     Ok(summary)
+}
+
+/// The same with everything that waits. What the daily limit leaves is noted
+/// too, and what was done is known even when this fails.
+pub fn catalog_all(
+    home: &Home,
+    model: &dyn Model,
+    summary: &mut Summary,
+    now: Timestamp,
+) -> Result<()> {
+    let waiting = waiting(&home.lock()?)?;
+    for episode in waiting {
+        match next(home, model, &episode, summary, now) {
+            Err(error) if !is_passing(&error) => return Err(error),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// Whether something else may still work now, and this at another time.
+pub fn is_passing(error: &Error) -> bool {
+    matches!(error.code(), "ModelAnswer" | "DailyLimit")
+}
+
+fn next(
+    home: &Home,
+    model: &dyn Model,
+    episode: &Waiting,
+    summary: &mut Summary,
+    now: Timestamp,
+) -> Result<()> {
+    let mut asker = Asker::new(home, model, now);
+    let mut filed = Filed {
+        space: episode.space.name().to_owned(),
+        ..Filed::default()
+    };
+    let result = one(&mut asker, episode, &mut filed);
+    filed.used = asker.used;
+    summary.cost += filed.used.cost;
+    match &result {
+        Ok(true) => {
+            summary.episodes += 1;
+            summary.kept += filed.new.len();
+            summary.repeated += filed.repeated;
+            summary.refused += filed.refused;
+            summary.each.push(filed);
+        }
+        Ok(false) => {}
+        Err(error) => {
+            filed.left = Some(error.code());
+            let why = match error {
+                Error::Refused(_, why) => why.clone(),
+                error => error.to_string(),
+            };
+            summary
+                .failed
+                .push((episode.transcript.display().to_string(), why));
+            summary.each.push(filed);
+        }
+    }
+    result.map(drop)
 }
 
 fn waiting(home: &Locked<'_>) -> Result<Vec<Waiting>> {
@@ -125,18 +222,18 @@ pub struct Asker<'a> {
     /// The model.
     pub model: &'a dyn Model,
     now: Timestamp,
-    /// What it has cost so far, in millionths of a dollar.
-    pub cost: u64,
+    /// What it took so far.
+    pub used: Usage,
 }
 
 impl<'a> Asker<'a> {
-    /// Starts at no cost.
+    /// Starts with nothing used.
     pub fn new(home: &'a Home, model: &'a dyn Model, now: Timestamp) -> Self {
         Self {
             home,
             model,
             now,
-            cost: 0,
+            used: Usage::default(),
         }
     }
 
@@ -145,14 +242,20 @@ impl<'a> Asker<'a> {
         spending::allow(&self.home.lock()?, self.model, self.now)?;
         let reply = self.model.ask(ask)?;
         spending::record(&self.home.lock()?, self.model, &reply, self.now)?;
-        self.cost += reply.cost;
+        self.used += Usage {
+            input: reply.input,
+            output: reply.output,
+            cost: reply.cost,
+        };
         let answer = reply.answer;
         answer.map_err(|reason| Error::Refused("ModelAnswer", reason))
     }
 }
 
-fn one(asker: &mut Asker<'_>, waiting: &Waiting, summary: &mut Summary) -> Result<()> {
+/// Returns whether it was cataloged here and not by somebody else meanwhile.
+fn one(asker: &mut Asker<'_>, waiting: &Waiting, filed: &mut Filed) -> Result<bool> {
     let transcript = Space::transcript(&waiting.transcript)?;
+    filed.episode = transcript.page.field("id").unwrap_or_default();
     let people = asker.home.people()?;
     let present: Vec<Person> = transcript
         .people()
@@ -181,21 +284,18 @@ fn one(asker: &mut Asker<'_>, waiting: &Waiting, summary: &mut Summary) -> Resul
     let home = asker.home.lock()?;
     let record = waiting.transcript.with_file_name(RECORD);
     if record.exists() {
-        return Ok(());
+        return Ok(false);
     }
     let mut shelf = open(&home, waiting, &transcript)?;
     shelf.file(&items, &verdicts, &mut refused);
     let (kept, repeated) = shelf.write()?;
     let text = describe(&transcript, asker, &kept, repeated, &refused);
     file::write(&record, text.as_bytes())?;
-    let id = transcript.page.field("id").unwrap_or_default();
-    let message = format!("Catalog {id}\n\nActor: {}", asker.model.name());
+    let message = format!("Catalog {}\n\nActor: {}", filed.episode, asker.model.name());
     git::commit(waiting.space.path(), &message, asker.now.unix())?;
-    summary.episodes += 1;
-    summary.kept += kept.len();
-    summary.repeated += repeated;
-    summary.refused += refused.len();
-    Ok(())
+    filed.new = kept.into_iter().collect();
+    (filed.repeated, filed.refused) = (repeated, refused.len());
+    Ok(true)
 }
 
 /// The pages of the space without anything an interrupted run left there.
@@ -217,7 +317,11 @@ fn describe(
     refused: &[Problem],
 ) -> String {
     let id = transcript.page.field("id").unwrap_or_default();
-    let (model, now, cost) = (asker.model.name(), asker.now, spending::dollars(asker.cost));
+    let (model, now, cost) = (
+        asker.model.name(),
+        asker.now,
+        spending::dollars(asker.used.cost),
+    );
     let list: Vec<_> = kept.iter().map(String::as_str).collect();
     let mut text = format!(
         "# How {id} was cataloged\n\n- At: {now}\n- Model: {model}\n- Cost: {cost}\n- Kept: {}\n- Known already: {repeated}\n",

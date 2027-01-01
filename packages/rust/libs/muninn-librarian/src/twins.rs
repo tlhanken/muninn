@@ -13,11 +13,12 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use crate::proposal::{Proposal, all};
+use crate::Dream;
+use crate::proposal::{Proposal, proposals_in};
 use crate::source::{Said, facts, forgotten, relations};
 use crate::summary::hex;
 
-/// The most pairs in one space and night.
+/// The most pairs in one space and dream.
 const MOST: usize = 30;
 /// The most facts shown about one page.
 const FACTS: usize = 12;
@@ -42,7 +43,7 @@ pub(crate) fn propose(
     home: &Home,
     asker: &mut Asker<'_>,
     now: Timestamp,
-    proposed: &mut Vec<String>,
+    dream: &mut Dream,
 ) -> Result<()> {
     let spaces = home.lock()?.spaces()?;
     for space in spaces {
@@ -53,7 +54,10 @@ pub(crate) fn propose(
         if pairs.is_empty() {
             continue;
         }
-        let same = ask(&pairs, asker)?;
+        let same = ask(&pairs, asker);
+        let Some(same) = dream.note(asker, (space.name(), None), same)? else {
+            continue;
+        };
         let _lock = home.lock()?;
         for (_, twins) in pairs.iter().enumerate().filter(|(n, _)| same.contains(n)) {
             let Twins {
@@ -61,7 +65,7 @@ pub(crate) fn propose(
             } = twins;
             let pages = [(&*keep.0, &*keep.1), (&*merge.0, &*merge.1)];
             Proposal::write(&space, id, pages, now)?;
-            proposed.push(id.clone());
+            dream.proposed.push((space.name().to_owned(), id.clone()));
         }
         let message = format!("Propose merges\n\nActor: {}", asker.model.name());
         git::commit(space.path(), &message, now.unix())?;
@@ -109,7 +113,7 @@ fn ask(pairs: &[Twins], asker: &mut Asker<'_>) -> Result<BTreeSet<usize>> {
 
 /// Pairs with names that are alike and that nobody was asked about yet.
 fn find(space: &Space, clearance: Level) -> Result<Vec<Twins>> {
-    let known: BTreeSet<_> = all(space)?.into_iter().map(|p| p.id).collect();
+    let known: BTreeSet<_> = proposals_in(space)?.into_iter().map(|p| p.id).collect();
     let said = Said::read(space)?;
     let pages = space.pages()?;
     let mut found = Vec::new();

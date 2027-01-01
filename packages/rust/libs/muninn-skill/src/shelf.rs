@@ -347,8 +347,8 @@ impl<'a> Shelf<'a> {
 }
 
 /// Puts away what agents made and nobody used for a month. Nothing is
-/// deleted. Returns the names.
-pub fn tidy(home: &Locked<'_>, now: Timestamp) -> Result<Vec<String>> {
+/// deleted. Returns the space and name of each.
+pub fn tidy(home: &Locked<'_>, now: Timestamp) -> Result<Vec<(String, String)>> {
     let mut archived = Vec::new();
     for space in home.spaces()? {
         for name in names(&space)? {
@@ -361,7 +361,7 @@ pub fn tidy(home: &Locked<'_>, now: Timestamp) -> Result<Vec<String>> {
             }
             Log::add(&skill.folder, Event::Archived, "muninn", now)?;
             commit(&space, &format!("Put away skill {name}"), "muninn", now)?;
-            archived.push(name);
+            archived.push((space.name().to_owned(), name));
         }
     }
     Ok(archived)

@@ -1,4 +1,4 @@
-//! Nights of a made-up household, with a stand-in for the model.
+//! Dreams of a made-up household, with a stand-in for the model.
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
@@ -7,7 +7,7 @@ use std::fs;
 use muninn_catalog::{correct, forget};
 use muninn_format::{Fact, Page};
 use muninn_librarian::{
-    Night, Proposal, State, accept, list_under, night, proposals, refuse, undo, who_knows,
+    Dream, Proposal, State, accept, dream, list_under, proposals, refuse, undo, who_knows,
 };
 use muninn_model::{Ask, Model, Reply};
 use muninn_store::{Error, Home, NewEntry, Result, Visit, end, save};
@@ -141,8 +141,10 @@ impl Desk {
         self.say(on, texts, Level::Private, Origin::Typed);
     }
 
-    fn night(&self, model: &Standin, on: i64) -> Night {
-        night(&self.home, model, day(on)).expect("a night")
+    fn dream(&self, model: &Standin, on: i64) -> Dream {
+        let mut done = Dream::default();
+        dream(&self.home, model, &mut done, day(on)).expect("a dream");
+        done
     }
 
     fn page(&self, name: &str) -> Option<Page> {
@@ -194,12 +196,12 @@ fn a_month_that_is_over_is_summed_up() {
     desk.typed(3, &JANUARY);
     // A thing with such a name must not keep the month from its page.
     desk.say(3, &["2027-01 is loud"], Level::Private, Origin::Tool);
-    let first = desk.night(&model, 4);
+    let first = desk.dream(&model, 4);
     assert_eq!((first.filed.kept, first.summed_up.len()), (6, 0));
     assert_eq!(desk.facts("about-2027-01").len(), 1);
     assert_eq!(
-        desk.night(&model, 31).summed_up,
-        ["2027-01 in a_muninn+p_robin"]
+        desk.dream(&model, 31).summed_up,
+        [("a_muninn+p_robin".to_owned(), "2027-01".to_owned())]
     );
 
     let lines = desk.facts("2027-01");
@@ -214,7 +216,7 @@ fn a_month_that_is_over_is_summed_up() {
 
     // Nothing has changed, so nothing is asked again.
     let asked = model.seen("summary").len();
-    assert_eq!(desk.night(&model, 32), Night::default());
+    assert_eq!(desk.dream(&model, 32), Dream::default());
     assert_eq!(model.seen("summary").len(), asked);
 }
 
@@ -232,7 +234,7 @@ fn a_summary_never_mixes_what_different_readers_may_see() {
         .expect("joined");
     drop(lock);
     desk.typed(1, &["Cellar is wet"]);
-    desk.night(&model, 31);
+    desk.dream(&model, 31);
     let seen = model.seen("summary");
     assert_eq!(seen.len(), 1);
     let text = seen[0].to_string();
@@ -250,7 +252,7 @@ fn a_summary_goes_when_its_facts_are_forgotten_or_corrected() {
         let model = Standin::new();
         desk.typed(3, &JANUARY);
         desk.typed(5, &["Hose is long"]);
-        desk.night(&model, 31);
+        desk.dream(&model, 31);
         let ev = desk.facts("2027-01")[0].labels().ev[0].clone();
         let pages = ["kiln", "pump", "ladder", "fence", "shed"];
         let facts = pages.iter().flat_map(|name| desk.facts(name));
@@ -266,7 +268,7 @@ fn a_summary_goes_when_its_facts_are_forgotten_or_corrected() {
         }
         drop(lock);
         assert!(desk.facts("2027-01").is_empty());
-        desk.night(&model, 33);
+        desk.dream(&model, 33);
         let last = model.seen("summary").pop().expect("a question").to_string();
         assert!(!last.contains(&text), "{last}");
         assert_eq!(desk.facts("2027-01").len(), 1);
@@ -289,7 +291,7 @@ fn a_merge_waits_for_a_person_and_can_be_undone() {
         ],
     );
     desk.typed(2, &["Kiln is hot"]);
-    let done = desk.night(&model, 3);
+    let done = desk.dream(&model, 3);
     assert_eq!(done.proposed.len(), 1);
     assert_eq!(
         desk.facts("garden-pump").len() + desk.facts("the-pump").len(),
@@ -309,7 +311,7 @@ fn a_merge_waits_for_a_person_and_can_be_undone() {
 
     // The other name now leads to the page that stayed.
     desk.typed(5, &["The pump is blue", "Garden pump is big"]);
-    desk.night(&model, 6);
+    desk.dream(&model, 6);
     assert_eq!(desk.facts(&open.keep).len(), 4);
 
     let lock = desk.home.lock().expect("the lock");
@@ -317,7 +319,7 @@ fn a_merge_waits_for_a_person_and_can_be_undone() {
     drop(lock);
     assert_eq!(desk.text(&format!("pages/{}.md", open.merge)), before);
     assert_eq!(desk.facts(&open.keep).len(), 3);
-    assert!(desk.night(&model, 8).proposed.is_empty());
+    assert!(desk.dream(&model, 8).proposed.is_empty());
 }
 
 #[cfg_attr(any(), bloomery("MUNINN-LIBRARIAN-MERGE-003"))]
@@ -327,15 +329,15 @@ fn nobody_is_asked_twice() {
     let model = Standin::new();
     desk.typed(1, &["Garden pump is old", "The pump is loud"]);
     model.verdict.set("unsure");
-    assert!(desk.night(&model, 2).proposed.is_empty());
+    assert!(desk.dream(&model, 2).proposed.is_empty());
     model.verdict.set("same");
-    assert_eq!(desk.night(&model, 3).proposed.len(), 1);
+    assert_eq!(desk.dream(&model, 3).proposed.len(), 1);
     let id = desk.open().remove(0).id;
     let lock = desk.home.lock().expect("the lock");
     refuse(&lock, &id, "p_robin", day(3)).expect("refused");
     drop(lock);
     assert!(desk.open().is_empty());
-    assert!(desk.night(&model, 4).proposed.is_empty());
+    assert!(desk.dream(&model, 4).proposed.is_empty());
 }
 
 #[cfg_attr(any(), bloomery("MUNINN-LIBRARIAN-DIRECTORY-001"))]

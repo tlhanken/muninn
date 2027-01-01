@@ -86,7 +86,7 @@ impl Proposal {
 }
 
 /// Every proposal in a space.
-pub(crate) fn all(space: &Space) -> Result<Vec<Proposal>> {
+pub fn proposals_in(space: &Space) -> Result<Vec<Proposal>> {
     let folder = space.path().join("proposals");
     if !folder.is_dir() {
         return Ok(Vec::new());
@@ -106,7 +106,7 @@ pub(crate) fn all(space: &Space) -> Result<Vec<Proposal>> {
 pub fn proposals(home: &Locked<'_>, by: &str) -> Result<Vec<Proposal>> {
     let mut found = Vec::new();
     for space in muninn_catalog::own_spaces(home, by)? {
-        found.extend(all(&space)?);
+        found.extend(proposals_in(&space)?);
     }
     Ok(found)
 }

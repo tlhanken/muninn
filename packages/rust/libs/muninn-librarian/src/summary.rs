@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use muninn_catalog::{Asker, numbers};
 use muninn_disk::{file, git};
-use muninn_format::{Fact, FactDate, Labels, Page};
+use muninn_format::{Fact, FactDate, Labels, Page, is_correction};
 use muninn_model::Ask;
 use muninn_store::{Error, Home, Result, Space};
 use muninn_transcript::Timestamp;
@@ -13,7 +13,7 @@ use serde::Deserialize;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
-use crate::Night;
+use crate::Dream;
 use crate::source::{Group, Said, facts, forgotten, is_summary};
 
 /// Fewer facts are quicker to read than their summary.
@@ -52,7 +52,7 @@ pub(crate) fn sum_up(
     home: &Home,
     asker: &mut Asker<'_>,
     now: Timestamp,
-    night: &mut Night,
+    dream: &mut Dream,
 ) -> Result<()> {
     let spaces = home.lock()?.spaces()?;
     for space in spaces {
@@ -63,18 +63,11 @@ pub(crate) fn sum_up(
                 periods(&space, length, now)?
             };
             for period in periods {
-                match one(home, &space, &period, asker, now) {
-                    Ok(true) => night
-                        .summed_up
-                        .push(format!("{period} in {}", space.name())),
-                    Ok(false) => {}
-                    // Another month may go better.
-                    Err(Error::Refused("ModelAnswer", why)) => {
-                        night
-                            .left
-                            .push(format!("{period} in {}: {why}", space.name()));
-                    }
-                    Err(error) => return Err(error),
+                let done = one(home, &space, &period, asker, now);
+                // Another month may go better.
+                let done = dream.note(asker, (space.name(), Some(&period)), done)?;
+                if done == Some(true) {
+                    dream.summed_up.push((space.name().to_owned(), period));
                 }
             }
         }
@@ -155,10 +148,7 @@ fn plan(space: &Space, period: &str) -> Result<Plan> {
 fn corrected(fact: &Fact, page: &[Fact]) -> bool {
     let by = fact.labels().replaced_by.as_ref();
     let by = by.and_then(|id| page.iter().find(|f| f.id() == id));
-    by.is_some_and(|new| {
-        let ev = &new.labels().ev;
-        fact.labels().ev.iter().all(|place| ev.contains(place))
-    })
+    by.is_some_and(|new| is_correction(new.id(), &new.labels().ev, new.statement(), fact.id()))
 }
 
 /// Sums up one month or year, if it needs it.

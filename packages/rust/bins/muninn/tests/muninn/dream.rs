@@ -1,4 +1,4 @@
-//! The night, and what a person decides afterwards.
+//! Dreams, and what a person decides afterwards.
 
 use std::fs;
 
@@ -56,15 +56,15 @@ fn asked(household: &Household, words: &[&str]) -> Value {
     serde_json::from_str(&out).expect("JSON")
 }
 
-#[cfg_attr(any(), bloomery("MUNINN-LIBRARIAN-NIGHT-001"))]
-#[cfg_attr(any(), bloomery("MUNINN-LIBRARIAN-NIGHT-002"))]
+#[cfg_attr(any(), bloomery("MUNINN-LIBRARIAN-DREAM-001"))]
+#[cfg_attr(any(), bloomery("MUNINN-LIBRARIAN-DREAM-002"))]
 #[test]
-fn a_night_ends_with_a_question() {
+fn a_dream_ends_with_a_question() {
     let household = Household::new();
     let by = ["--by", "p_robin"];
     let said = "The garden pump is old. The pump is loud.";
     household.ok(&[&["remember", said], &by[..], &ALL[..]].concat(), "");
-    let out = household.ok(&["night"], "");
+    let out = household.ok(&["dream"], "");
     assert!(out.contains("no model is set up"), "{out}");
 
     let fact = |about: &str, quote: &str| json!({"about": about, "statement": quote, "since": null, "until": null, "entry": 1, "quote": quote});
@@ -82,9 +82,30 @@ fn a_night_ends_with_a_question() {
          daily_limit_usd = 0.5\ninput_usd = 1.0\noutput_usd = 1.0\n"
     );
     fs::write(household.path("home/registry/model.toml"), settings).expect("the settings");
-    let night = asked(&household, &["night"]);
-    assert_eq!((&night["new"], &night["left"]), (&json!(2), &json!([])));
-    let id = night["proposed"][0].as_str().expect("a proposal");
+    let dream = asked(&household, &["dream"]);
+    assert_eq!((&dream["new"], &dream["left"]), (&json!(2), &json!([])));
+    let id = dream["proposed"][0].as_str().expect("a proposal");
+
+    let log = household.ok(&[&["dream", "log"], &ALL[..]].concat(), "");
+    for part in [
+        "ended",
+        "standin read",
+        "The pump is loud",
+        id,
+        "(open)",
+        "`muninn forget ID",
+    ] {
+        assert!(log.contains(part), "{part} is not in {log}");
+    }
+    let log = asked(
+        &household,
+        &["dream", "log", "--people", "p_robin,a_muninn"],
+    );
+    assert_eq!(
+        (&log["last"]["ended"], &log["dreams"]),
+        (&json!("ended"), &json!([]))
+    );
+    assert_eq!(household.run(&["dream", "log"], "").0, 2);
 
     let review = household.ok(&[&["review"], &by[..]].concat(), "");
     assert!(

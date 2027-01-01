@@ -10,7 +10,8 @@ description: |
 
 ## Design documents
 
-- [Night](design/night.md)
+- [Dream](design/dream.md)
+- [Dream log](design/log.md)
 - [Summaries](design/summaries.md)
 - [Merges](design/merges.md)
 - [Directory](design/directory.md)

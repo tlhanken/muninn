@@ -1,9 +1,9 @@
 [Unit]
-Description=Run Muninn's nightly tidying once a day
+Description=Let Muninn dream once a night
 
 [Timer]
-OnCalendar=*-*-* 03:30:00
-RandomizedDelaySec=15min
+# The local time of this computer.
+OnCalendar=*-*-* 04:00:00
 # After a night when the computer was off, run soon after it starts.
 Persistent=true
 

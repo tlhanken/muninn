@@ -415,7 +415,10 @@ fn use_is_counted_and_what_is_unused_is_put_away() {
     let log = fs::read_to_string(house.skill("used").join("log.md")).expect("a log");
     assert_eq!(log.lines().count(), 2, "{log}");
 
-    let put_away = |days| tidy(&house.home.lock().expect("a lock"), day(days)).expect("tidied");
+    let put_away = |days| {
+        let away = tidy(&house.home.lock().expect("a lock"), day(days)).expect("tidied");
+        away.into_iter().map(|(_, name)| name).collect::<Vec<_>>()
+    };
     assert_eq!(put_away(29), Vec::<String>::new());
     assert_eq!(put_away(30), ["unused"]);
     assert_eq!(put_away(400), ["used"]);

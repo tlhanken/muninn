@@ -7,7 +7,7 @@ mod span;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use muninn_format::{FactDate, Folder, Page, Statement, correction_id};
+use muninn_format::{FactDate, Folder, Page, Statement, is_correction};
 use muninn_index::{Access, FactHit, Index, Mode, Table, access};
 use muninn_store::{Locked, Result, Space, Visit};
 use muninn_vocab::{Flag, Keep, Level};
@@ -184,9 +184,7 @@ impl Shelf<'_> {
     }
 }
 
-/// Whether a person wrote the new words as a correction. Their own entry comes
-/// first in what such a fact rests on.
+/// Whether a person wrote the new words as a correction.
 fn corrects(new: &Statement, old: &Statement) -> bool {
-    let place = new.labels.ev.first();
-    place.is_some_and(|place| correction_id(place, &old.id, &new.text) == new.id)
+    is_correction(&new.id, &new.labels.ev, &new.text, &old.id)
 }

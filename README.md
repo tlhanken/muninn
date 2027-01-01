@@ -115,7 +115,9 @@ not run. `muninn COMMAND --help` explains one command.
 
 `timeline` tells how something changed, and with `--on` what was true in a year, month or day.
 
-To have `muninn night` run once a day, see [integrations/systemd](integrations/systemd/README.md).
+`muninn dream` files new conversations, sums up months and looks for double pages.
+`muninn dream log --people p_robin --clearance private` shows what the latest dreams did and how
+to undo it. To dream every night at 4:00, see [integrations/systemd](integrations/systemd/README.md).
 
 `muninn --help` lists the rest. To give an agent memory tools over the Model
 Context Protocol, start this from the agent's settings:

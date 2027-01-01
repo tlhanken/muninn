@@ -7,9 +7,9 @@ muninn-agent = { workspace = true }
 muninn-by-hand = { workspace = true }
 muninn-catalog = { workspace = true }
 muninn-disk = { workspace = true }
+muninn-dream = { workspace = true }
 muninn-eval = { workspace = true }
 muninn-index = { workspace = true }
-muninn-librarian = { workspace = true }
 muninn-meaning = { workspace = true }
 muninn-model = { workspace = true }
 muninn-remind = { workspace = true }

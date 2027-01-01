@@ -27,4 +27,4 @@ id = "MUNINN-LIBRARIAN-SUMMARY-004"
 title = "What is forgotten leaves the summary"
 manual = false
 design = "design/summaries.md"
-ears = { type = "event", trigger = "a fact is forgotten or corrected", system = "librarian", action = "take out the lines that share evidence with it, and sum up again the next night without it" }
+ears = { type = "event", trigger = "a fact is forgotten or corrected", system = "librarian", action = "take out the lines that share evidence with it, and sum up again in the next dream without it" }

@@ -158,7 +158,8 @@ impl<'a> Skills<'a> {
 
 /// Puts away what nobody used.
 pub fn tidy(home: &Locked<'_>, now: Timestamp) -> Result<Told> {
-    let names = muninn_skill::tidy(home, now)?;
+    let away = muninn_skill::tidy(home, now)?.into_iter();
+    let names: Vec<_> = away.map(|(_, name)| name).collect();
     let mut text = format!("put away {} skills\n", names.len());
     for name in &names {
         let _ = writeln!(text, "  {name}");

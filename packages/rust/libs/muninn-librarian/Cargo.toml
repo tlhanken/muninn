@@ -18,7 +18,7 @@ tempfile = { workspace = true }
 workspace = true
 
 [package]
-description = "Sums up months and proposes merges, every night"
+description = "Sums up months and proposes merges, in every dream"
 edition.workspace = true
 license.workspace = true
 name = "muninn-librarian"

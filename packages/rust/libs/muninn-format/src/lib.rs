@@ -18,7 +18,7 @@ mod relation;
 mod statement;
 
 pub use check::{Finding, Severity, check};
-pub use correction::correction_id;
+pub use correction::{correction_id, is_correction};
 pub use date::FactDate;
 pub use error::{LineError, PageError};
 pub use fact::Fact;
