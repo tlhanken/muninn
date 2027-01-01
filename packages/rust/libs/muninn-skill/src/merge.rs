@@ -1,8 +1,8 @@
 //! Makes one skill of two that overlap.
 //!
 //! A model only judges: whether two skills are about the same kind of work,
-//! what to call them together, and which parts say the same twice. The text
-//! is put together here, from the words that are there already.
+//! and what to call them together. The text is put together here, from the
+//! words that are there already.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -13,7 +13,7 @@ use muninn_store::{Locked, Space};
 use muninn_transcript::Timestamp;
 use muninn_vocab::{Level, Trust};
 
-use crate::blocks::{blocks, is_heading};
+use crate::blocks::{is_whole, repeated};
 use crate::log::{Event, Log};
 use crate::page::{LONGEST_TEXT, Page};
 use crate::shelf::{Shelf, Skill, commit, names};
@@ -24,11 +24,6 @@ const MUNINN: &str = "a_muninn";
 /// How many words the names and descriptions of two skills share when they
 /// may overlap.
 const SHARED: usize = 2;
-/// Words that turn a rule around.
-const TURNS: &[&str] = &[
-    "avoid", "cannot", "didn", "doesn", "don", "except", "instead", "isn", "never", "no", "not",
-    "only", "shouldn", "unless", "won", "without",
-];
 
 /// Two skills of a space that may be about the same kind of work.
 #[derive(Clone, Debug)]
@@ -46,9 +41,6 @@ pub struct Union {
     pub name: String,
     /// One line on when to use it.
     pub description: String,
-    /// Parts of the second skill that say the same as one of the first, by
-    /// their numbers.
-    pub same: Vec<(usize, usize)>,
 }
 
 impl Overlap {
@@ -73,8 +65,8 @@ impl Overlap {
             }
         }
         if !fit(&one, &other) {
-            let message = "these two are the same skill, are too long together, or are not for \
-                           the same people, models and agents"
+            let message = "these two are the same skill, are too long together, have code that \
+                           does not end, or are not for the same people, models and agents"
                 .to_owned();
             return Err(Error::Refused("NotMergeable", message));
         }
@@ -98,11 +90,6 @@ impl Overlap {
     /// The strictest level of what both say.
     pub fn level(&self) -> Level {
         self.first.page.level
-    }
-
-    /// The parts of both, as a model is shown them.
-    pub fn parts(&self) -> [Vec<&str>; 2] {
-        [&self.first, &self.second].map(|skill| blocks(&skill.page.text))
     }
 
     /// Names both, with their versions, in the same order each time.
@@ -168,30 +155,10 @@ impl Overlap {
         if own.iter().any(|word| !known.contains(word)) {
             return refuse("its name or description has a word that is in neither skill");
         }
-        let [stay, parts] = self.parts();
-        let mut left_out = BTreeSet::new();
-        for (gone, by) in &union.same {
-            let (Some(gone_text), Some(by)) = (parts.get(*gone), stay.get(*by)) else {
-                return refuse("it names a part that is not there");
-            };
-            if !alike(gone_text, by) {
-                return refuse("it leaves out a part that no other part repeats");
-            }
-            left_out.insert(*gone);
-        }
-        let rest = parts.iter().enumerate();
-        let rest = rest.filter(|(n, _)| !left_out.contains(n));
-        let rest: Vec<_> = rest.map(|(_, part)| *part).collect();
+        let (rest, left_out) = repeated(&one.text, &other.text);
         let mut text = one.text.trim_end().to_owned();
-        // A heading with nothing below it says nothing.
-        if rest.iter().any(|part| !is_heading(part)) {
-            text += &format!(
-                "\n\n## {}\n\n{}",
-                other.description,
-                rest.concat().trim_end()
-            );
-        } else {
-            left_out.extend(0..parts.len());
+        if !rest.trim().is_empty() {
+            text += &format!("\n\n## {}\n\n{}", other.description, rest.trim_end());
         }
         text.push('\n');
         let mut because = one.because.clone();
@@ -222,10 +189,7 @@ impl Overlap {
             key: None,
             because,
             merged: [one, other].map(version).to_vec(),
-            left_out: left_out
-                .into_iter()
-                .filter_map(|n| parts.get(n).map(|part| part.trim().to_owned()))
-                .collect(),
+            left_out,
         })
     }
 }
@@ -243,13 +207,16 @@ fn notes(space: &Space) -> std::path::PathBuf {
 }
 
 /// Whether Muninn may merge this one at all. What a person wrote, kept or
-/// took out of a merge stays as it is.
+/// took out of a merge stays as it is. Code that does not end would swallow
+/// the other skill.
 fn may_merge(skill: &Skill) -> bool {
-    !skill.kept() && !skill.put_away() && skill.log.count(Event::Merged) == 0
+    !skill.kept()
+        && !skill.put_away()
+        && skill.log.count(Event::Merged) == 0
+        && is_whole(&skill.page.text)
 }
 
-/// Whether two are for the same people, models and agents. They are in one
-/// space, so the people are the same.
+/// Whether two are for the same people, models and agents.
 fn fit(one: &Skill, other: &Skill) -> bool {
     may_merge(one)
         && may_merge(other)
@@ -257,27 +224,23 @@ fn fit(one: &Skill, other: &Skill) -> bool {
         && one.space.name() == other.space.name()
         && one.page.level == other.page.level
         && one.trusted() == other.trusted()
+        && same_people(one, other)
         && one.page.text.len() + other.page.text.len() + 300 <= LONGEST_TEXT
 }
 
-/// Whether one part may stand for the other: they share most of their words,
-/// and the same numbers and words such as `never`.
-fn alike(gone: &str, by: &str) -> bool {
-    let exact = gone.contains('`') || gone.contains("~~~");
-    let sets = [gone, by].map(|text| content_words(text).into_iter().collect::<BTreeSet<_>>());
-    let [gone, by] = &sets;
-    let turns = |words: &BTreeSet<String>| -> BTreeSet<String> {
-        let telling = |w: &&String| TURNS.contains(&&***w) || w.chars().any(|c| c.is_ascii_digit());
-        words.iter().filter(telling).cloned().collect()
-    };
-    let shared = gone.intersection(by).count();
-    // A command counts to the last word.
-    let enough = if exact {
-        gone.len()
-    } else {
-        gone.len().div_ceil(2)
-    };
-    turns(gone) == turns(by) && shared >= enough
+/// Whether the same people see both. Who joined the space between the two
+/// saw only the newer one, and would lose it.
+fn same_people(one: &Skill, other: &Skill) -> bool {
+    one.space.members().iter().all(|member| {
+        let since = one
+            .space
+            .readable_since(&BTreeSet::from([member.id.clone()]));
+        since.is_some_and(|since| {
+            let start = Timestamp::from_unix(0);
+            let sees = |skill: &Skill| skill.page.created.unwrap_or(start) >= since;
+            sees(one) == sees(other)
+        })
+    })
 }
 
 /// Pairs of skills that share enough words to ask a model about, the most
@@ -298,12 +261,12 @@ pub fn overlaps(home: &Locked<'_>, clearance: Level) -> Result<Vec<Overlap>> {
                 && may_merge(&skill)
                 && skill.page.level <= clearance
             {
-                skills.push(skill);
+                skills.push((Words::of(&skill.page), skill));
             }
         }
-        for (n, one) in skills.iter().enumerate() {
-            for other in &skills[n + 1..] {
-                let near = closeness(&one.page, &other.page);
+        for (n, (words, one)) in skills.iter().enumerate() {
+            for (others, other) in &skills[n + 1..] {
+                let near = words.near(others);
                 if near == 0 || !fit(one, other) {
                     continue;
                 }
@@ -319,19 +282,30 @@ pub fn overlaps(home: &Locked<'_>, clearance: Level) -> Result<Vec<Overlap>> {
     Ok(found.into_iter().map(|(_, pair)| pair).collect())
 }
 
-/// How much two skills have in common, in hundredths, or 0 when that is not
-/// worth a question.
-fn closeness(one: &Page, other: &Page) -> usize {
-    let top = |p: &Page| content_words(&format!("{} {}", p.name, p.description));
-    let all = |p: &Page| content_words(&format!("{} {} {}", p.name, p.description, p.text));
-    let shared = |a: &[String], b: &[String]| a.iter().filter(|w| b.contains(w)).count();
-    let (one_all, other_all) = (all(one), all(other));
-    let most = one_all.len().min(other_all.len()).max(1);
-    let share = shared(&one_all, &other_all) * 100 / most;
-    if shared(&top(one), &top(other)) >= SHARED || share >= 50 {
-        share.max(1)
-    } else {
-        0
+/// The words of a skill.
+struct Words {
+    top: BTreeSet<String>,
+    all: BTreeSet<String>,
+}
+
+impl Words {
+    fn of(page: &Page) -> Self {
+        let top = format!("{} {}", page.name, page.description);
+        let all = format!("{top} {}", page.text);
+        let [top, all] = [top, all].map(|text| content_words(&text).into_iter().collect());
+        Self { top, all }
+    }
+
+    /// How much two skills have in common, in hundredths, or 0 when that is
+    /// not worth a question.
+    fn near(&self, other: &Self) -> usize {
+        let most = self.all.len().min(other.all.len()).max(1);
+        let share = self.all.intersection(&other.all).count() * 100 / most;
+        if self.top.intersection(&other.top).count() >= SHARED || share >= 50 {
+            share.max(1)
+        } else {
+            0
+        }
     }
 }
 

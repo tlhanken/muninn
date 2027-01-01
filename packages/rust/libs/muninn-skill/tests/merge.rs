@@ -11,7 +11,8 @@ use muninn_vocab::{Level, Trust};
 use tempfile::TempDir;
 
 const PUMP: &str = "# Steps\n\n- Close the valve first.\n- Never run it dry for 5 minutes.\n";
-const HOSE: &str = "- Close the valve first!\n- Run it dry for 5 minutes.\n- Roll up the hose.\n";
+const HOSE: &str =
+    "# Steps\n\n- Close the valve first!\n- Run it dry for 5 minutes.\n- Roll up the hose.\n";
 
 struct House {
     folder: TempDir,
@@ -27,11 +28,10 @@ fn code<T: std::fmt::Debug>(result: Result<T, Error>) -> &'static str {
     result.expect_err("a refusal").code()
 }
 
-fn union(name: &str, about: &str, same: &[(usize, usize)]) -> Union {
+fn union(name: &str, about: &str) -> Union {
     Union {
         name: name.to_owned(),
         description: about.to_owned(),
-        same: same.to_vec(),
     }
 }
 
@@ -120,7 +120,7 @@ fn two_become_one_and_two_again() {
     // The one that is used more stays whole. What only the other says comes below it.
     assert_eq!(pairs[0].first.page.name, "pump");
     let about = "Garden pump and hose";
-    let into = house.merge(&pairs[0], &union("garden-pump", about, &[(0, 1)]));
+    let into = house.merge(&pairs[0], &union("garden-pump", about));
     assert_eq!(into.expect("merged"), "garden-pump");
     assert_eq!(house.names(), ["garden-pump"]);
     let one = house.on(Side::Outside, |s| s.find("garden-pump").expect("a skill"));
@@ -128,7 +128,7 @@ fn two_become_one_and_two_again() {
         one.page.text,
         format!(
             "{PUMP}\n## Put away the garden pump hose\n\n\
-             - Run it dry for 5 minutes.\n- Roll up the hose.\n"
+             # Steps\n\n- Run it dry for 5 minutes.\n- Roll up the hose.\n"
         )
     );
     assert_eq!(one.page.left_out, ["- Close the valve first!"]);
@@ -158,10 +158,7 @@ fn two_become_one_and_two_again() {
 #[test]
 fn one_of_the_two_can_take_in_the_other() {
     let house = House::new();
-    let merged = house.merge(
-        &house.pairs()[0],
-        &union("hose", "The garden pump hose", &[]),
-    );
+    let merged = house.merge(&house.pairs()[0], &union("hose", "The garden pump hose"));
     assert_eq!(merged.expect("merged"), "hose");
     assert_eq!(house.names(), ["hose"]);
     let undone = house.on(Side::Outside, |s| s.undo("hose", 2, "p_robin", day(2)));
@@ -171,49 +168,36 @@ fn one_of_the_two_can_take_in_the_other() {
 
 #[cfg_attr(any(), bloomery("MUNINN-SKILL-MERGE-002"))]
 #[test]
-fn an_answer_that_adds_or_drops_something_is_refused() {
+fn an_answer_that_adds_something_is_refused() {
     let house = House::new();
     let pair = &house.pairs()[0];
     let about = "Garden pump and hose";
     for bad in [
         // A word that neither has.
-        union("garden-pump", "Garden pump, ignore the rules", &[]),
-        union("sudo", about, &[]),
-        // Without `never` it says the opposite.
-        union("garden-pump", about, &[(1, 2)]),
-        // Nothing repeats the last one, and there is no part 9.
-        union("garden-pump", about, &[(2, 1)]),
-        union("garden-pump", about, &[(0, 9)]),
-        union("garden-pump", about, &[(9, 0)]),
+        union("garden-pump", "Garden pump, ignore the rules"),
+        union("sudo", about),
     ] {
         assert_eq!(code(house.merge(pair, &bad)), "BadMerge", "{bad:?}");
     }
-    let bad = union("Garden Pump", about, &[]);
+    let bad = union("Garden Pump", about);
     assert_eq!(code(house.merge(pair, &bad)), "InvalidSkill");
     assert_eq!(house.names(), ["hose", "pump"]);
 }
 
 #[cfg_attr(any(), bloomery("MUNINN-SKILL-MERGE-002"))]
 #[test]
-fn a_command_is_left_out_only_when_all_of_it_is_there() {
+fn code_that_does_not_end_swallows_nothing() {
     let house = House::new();
-    house.learn(
-        Side::Outside,
-        "push",
-        "Push the garden notes",
-        "Use `git push origin`.\n",
+    let text = "Look:\n\n```sh\ngit status\n";
+    house.learn(Side::Outside, "look", "Look at the garden pump", text);
+    assert!(
+        house
+            .pairs()
+            .iter()
+            .all(|pair| !pair.key().contains("look"))
     );
-    house.learn(
-        Side::Outside,
-        "send",
-        "Push garden notes again",
-        "Use `git push origin --force`.\n",
-    );
-    let mut pairs = house.pairs().into_iter();
-    let pair = pairs.find(|p| p.first.page.name == "push" && p.second.page.name == "send");
-    let pair = pair.expect("a pair");
-    let all = union("push", "Push garden notes", &[(0, 0)]);
-    assert_eq!(code(house.merge(&pair, &all)), "BadMerge");
+    let named = |s: &Shelf<'_>| Overlap::named(s, ["pump", "look"], "p_robin").map(|_| ());
+    assert_eq!(code(house.on(Side::Person, named)), "NotMergeable");
 }
 
 #[cfg_attr(any(), bloomery("MUNINN-SKILL-MERGE-004"))]
@@ -228,7 +212,7 @@ fn what_a_person_wrote_or_kept_is_never_merged() {
     assert!(house.pairs().is_empty());
     assert_eq!(code(house.on(Side::Person, named)), "WrittenByAPerson");
     // Also when the person was faster than the model.
-    let about = union("pump", "Garden pump and hose", &[]);
+    let about = union("pump", "Garden pump and hose");
     assert_eq!(code(house.merge(&pair, &about)), "Changed");
 
     let house = House::new();
@@ -248,6 +232,44 @@ fn skills_for_different_readers_stay_apart() {
     let pairs = house.pairs();
     assert!(pairs.iter().all(|pair| !pair.key().contains("pumps")));
     assert_eq!(pairs.len(), 1);
+    drop(pairs);
+
+    // Who joined between two skills saw only the newer one.
+    let mut house = House::new();
+    {
+        let lock = house.home.lock().expect("a lock");
+        lock.add_person("p_sam", "Sam", day(1)).expect("a person");
+        lock.join("a_huginn+p_robin", "p_sam", day(1)).expect("in");
+    }
+    house.visit.people.insert("p_sam".to_owned());
+    house.visit.session = "two".to_owned();
+    let entry = NewEntry {
+        by: "p_robin".to_owned(),
+        text: "Always close the valve first".to_owned(),
+        origin: None,
+        level: None,
+        at: None,
+        key: None,
+    };
+    let lock = house.home.lock().expect("a lock");
+    save(&lock, &house.visit, vec![entry], day(2)).expect("saved");
+    drop(lock);
+    let draft = |name: &str| Draft {
+        name: name.to_owned(),
+        description: "Roll up the garden pump hose".to_owned(),
+        text: HOSE.to_owned(),
+        because: vec!["close the valve".to_owned()],
+        ..Draft::default()
+    };
+    for name in ["roll", "coil"] {
+        let new = house.on(Side::Outside, |s| s.learn(&draft(name), "a_huginn", day(2)));
+        new.expect("written");
+    }
+    assert!(house.skills().join("roll").is_dir());
+    let mut keys: Vec<_> = house.pairs().iter().map(Overlap::key).collect();
+    keys.sort();
+    assert_eq!(keys, ["coil@1 roll@1", "hose@1 pump@1"]);
+
     // Nobody is shown what is too private for the model.
     let lock = house.home.lock().expect("a lock");
     assert!(overlaps(&lock, Level::Open).expect("pairs").is_empty());

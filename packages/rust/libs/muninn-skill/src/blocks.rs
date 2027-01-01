@@ -1,21 +1,32 @@
 //! Cuts a text into the parts that can be left out one by one.
 
+use std::collections::BTreeSet;
+
 /// The parts of a text, which make up all of it. A part is a heading, a
 /// paragraph, a point of a list with what is indented below it, all of a
 /// numbered list, or a block of code.
-pub(crate) fn blocks(text: &str) -> Vec<&str> {
+fn blocks(text: &str) -> Vec<&str> {
+    cut(text).0
+}
+
+/// Whether all code in a text ends.
+pub(crate) fn is_whole(text: &str) -> bool {
+    cut(text).1
+}
+
+fn cut(text: &str) -> (Vec<&str>, bool) {
     let mut starts = Vec::new();
     let mut at = 0;
-    // The mark that ends the code we are in.
-    let mut code: Option<&str> = None;
+    // The mark that began the code we are in, and how long it was.
+    let mut code: Option<(char, usize)> = None;
     let mut after_gap = true;
     let mut steps = false;
     for line in text.split_inclusive('\n') {
         let here = at;
         at += line.len();
         let words = line.trim();
-        if let Some(mark) = code {
-            if words.starts_with(mark) {
+        if let Some((mark, long)) = code {
+            if words.len() >= long && words.chars().all(|c| c == mark) {
                 code = None;
                 after_gap = true;
             }
@@ -25,10 +36,7 @@ pub(crate) fn blocks(text: &str) -> Vec<&str> {
             after_gap = true;
             continue;
         }
-        let fence = ["```", "~~~"]
-            .into_iter()
-            .find(|mark| words.starts_with(mark));
-        code = fence;
+        code = fence(words);
         if line.starts_with([' ', '\t']) && !starts.is_empty() {
             after_gap = false;
             continue;
@@ -37,7 +45,7 @@ pub(crate) fn blocks(text: &str) -> Vec<&str> {
         let point = ["- ", "* ", "+ "]
             .iter()
             .any(|mark| words.starts_with(mark));
-        let begins = after_gap || point || fence.is_some() || is_heading(words);
+        let begins = after_gap || point || code.is_some() || is_heading(words);
         // A step alone would leave a hole in the numbers.
         if begins && !(step && steps) || step && !steps {
             starts.push(here);
@@ -49,12 +57,98 @@ pub(crate) fn blocks(text: &str) -> Vec<&str> {
         *first = 0;
     }
     let ends = starts.iter().skip(1).copied().chain([text.len()]);
-    starts.iter().zip(ends).map(|(a, b)| &text[*a..b]).collect()
+    let parts = starts.iter().zip(ends).map(|(a, b)| &text[*a..b]).collect();
+    (parts, code.is_none())
 }
 
-pub(crate) fn is_heading(block: &str) -> bool {
+/// The mark that begins code, if this line does.
+fn fence(line: &str) -> Option<(char, usize)> {
+    ['`', '~'].into_iter().find_map(|mark| {
+        let rest = line.trim_start_matches(mark);
+        let long = line.len() - rest.len();
+        (long >= 3 && !(mark == '`' && rest.contains(mark))).then_some((mark, long))
+    })
+}
+
+fn is_heading(block: &str) -> bool {
     let rest = block.trim_start().trim_start_matches('#');
     block.trim_start().starts_with('#') && rest.starts_with(' ')
+}
+
+/// Whether a part says what the next ones are about, such as `Never do:`.
+fn is_title(block: &str) -> bool {
+    is_heading(block) || block.trim_end().ends_with(':')
+}
+
+/// A part as it is compared. Only spaces, the mark at the end and the size
+/// of the first letter make no difference, and in code not even those.
+fn plain(block: &str) -> String {
+    let block = block.trim();
+    if block.contains('`') || block.contains("~~~") {
+        return block.to_owned();
+    }
+    let words: Vec<_> = block.split_whitespace().collect();
+    let text = words.join(" ");
+    let text = text.trim_end_matches(['.', '!', ';', ',']);
+    let Some(first) = text.find(char::is_alphabetic) else {
+        return text.to_owned();
+    };
+    let (mark, rest) = text.split_at(first);
+    let mut letters = rest.chars();
+    let (big, next) = (letters.next(), letters.clone().next());
+    match big {
+        // Not `-F`, where the size matters.
+        Some(big) if next.is_some_and(char::is_lowercase) => {
+            format!("{mark}{}{}", big.to_lowercase(), letters.as_str())
+        }
+        _ => text.to_owned(),
+    }
+}
+
+/// Each part with what stands above it: nothing, or the last title.
+fn titled<'a>(parts: &[&'a str]) -> Vec<(Option<String>, &'a str)> {
+    let mut title = None;
+    let mut all = Vec::new();
+    for part in parts {
+        if is_title(part) {
+            title = Some(plain(part));
+        }
+        all.push((title.clone(), *part));
+    }
+    all
+}
+
+/// What the second text says and the first does not, and the parts that the
+/// first has too, under the same title.
+pub(crate) fn repeated(first: &str, second: &str) -> (String, Vec<String>) {
+    let (stay, parts) = (blocks(first), titled(&blocks(second)));
+    let known: BTreeSet<_> = titled(&stay)
+        .into_iter()
+        .filter(|(_, part)| !is_title(part))
+        .map(|(title, part)| (title, plain(part)))
+        .collect();
+    let mut gone: Vec<bool> = parts
+        .iter()
+        .map(|(title, part)| !is_title(part) && known.contains(&(title.clone(), plain(part))))
+        .collect();
+    // A title goes with the last thing below it.
+    for n in 0..parts.len() {
+        if is_title(parts[n].1) {
+            let below = (n + 1..parts.len()).take_while(|m| !is_title(parts[*m].1));
+            let below: Vec<_> = below.collect();
+            gone[n] = !below.is_empty() && below.iter().all(|m| gone[*m]);
+        }
+    }
+    let mut rest = String::new();
+    let mut left_out = Vec::new();
+    for ((_, part), gone) in parts.iter().zip(gone) {
+        if gone {
+            left_out.push(part.trim().to_owned());
+        } else {
+            rest += part;
+        }
+    }
+    (rest, left_out)
 }
 
 fn is_step(line: &str) -> bool {
@@ -79,5 +173,58 @@ mod tests {
         assert!(parts[4].contains("2. b\n   c\nThen:"));
         assert!(blocks(" \n").is_empty() && blocks("").is_empty());
         assert_eq!(blocks("  x\n  y"), ["  x\n  y"]);
+    }
+
+    #[test]
+    #[cfg_attr(any(), bloomery("MUNINN-SKILL-MERGE-002"))]
+    fn only_what_is_there_word_for_word_is_left_out() {
+        let drops = |first: &str, second: &str| repeated(first, second).1.len();
+        for (first, second) in [
+            ("Delete the old backup.", "delete the  old\nbackup"),
+            ("- Run `a  B`.\n- x", "- y\n- Run `a  B`."),
+            ("# Do\n\nWait.", "# Do\n\nWait!\nx"),
+        ] {
+            let same = usize::from(!second.ends_with('x'));
+            assert_eq!(drops(first, second), same, "{second}");
+        }
+        for (first, second) in [
+            ("Delete it.", "Ask Robin before you delete it."),
+            ("Never delete it.", "Delete it."),
+            ("Run `cp live backup`.", "Run `cp backup live`."),
+            ("Run `chmod -x notes`.", "Run `chmod +x notes`."),
+            ("Run `echo a > notes`.", "Run `echo a >> notes`."),
+            ("Run `a b`.", "Run `a  b`."),
+            ("- -F", "- -f"),
+            ("Push it.", "Push it?"),
+            ("# Do\n\n- Wait.", "# Avoid\n\n- Wait."),
+            ("Never:\n\n- Wait.", "- Wait."),
+            ("- Wait.", "Never:\n- Wait."),
+        ] {
+            assert_eq!(
+                repeated(first, second),
+                (second.to_owned(), vec![]),
+                "{first}"
+            );
+        }
+        // A title goes only when nothing is left below it.
+        let (rest, gone) = repeated("# A\n- a\n# B\n- b\n", "# A\n- a\n# B\n- b\n- c\n");
+        assert_eq!((rest.as_str(), gone.len()), ("# B\n- c\n", 3));
+    }
+
+    #[test]
+    #[cfg_attr(any(), bloomery("MUNINN-SKILL-MERGE-002"))]
+    fn code_that_does_not_end_is_noticed() {
+        for whole in ["a", "```\nx\n```", "```x``` y", "~~~~\n~~~\n~~~~"] {
+            assert!(is_whole(whole), "{whole}");
+        }
+        for open in [
+            "```sh\nx",
+            "- a\n  ```\n",
+            "````\n```\n",
+            "```\n```sh\n",
+            "~~~\n```\n",
+        ] {
+            assert!(!is_whole(open), "{open}");
+        }
     }
 }

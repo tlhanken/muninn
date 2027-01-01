@@ -20,10 +20,7 @@ both are about the same kind of work, so that whoever does one should know the o
 - apart: they are about different work, they contradict each other, or you are in doubt.
 For one, give a name and a line on when to use it that cover both. Use only words that are in \
 the skills. The name has a-z, 0-9 and -, and may be one of the two names if it covers both. The \
-line has at most 60 characters. \
-The first skill stays whole and the second is put below it. In same, name each part of the second \
-that only repeats a part of the first, so that it can be left out. Never do that when it says \
-more, or something else.";
+line has at most 60 characters.";
 
 /// What became of a pair.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -91,41 +88,23 @@ fn ask(asker: &mut Asker<'_>, pair: &Overlap) -> Result<Option<Union>> {
         verdict: String,
         name: String,
         about: String,
-        same: Vec<Same>,
     }
-    #[derive(Deserialize)]
-    struct Same {
-        second: usize,
-        first: usize,
-    }
-    let part = json!({"type": "integer"});
     let schema = json!({
         "type": "object",
         "additionalProperties": false,
-        "required": ["verdict", "name", "about", "same"],
+        "required": ["verdict", "name", "about"],
         "properties": {
             "verdict": {"type": "string", "enum": ["one", "apart"]},
             "name": {"type": "string"},
             "about": {"type": "string"},
-            "same": {"type": "array", "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["second", "first"],
-                "properties": {"second": part, "first": part},
-            }},
         },
     });
-    let [first, second] = pair.parts().map(|parts| {
-        let parts = parts.iter().enumerate();
-        let parts = parts.map(|(n, text)| json!({"part": n, "text": text.trim()}));
-        parts.collect::<Vec<_>>()
-    });
-    let skill = |skill: &muninn_skill::Skill, parts| {
+    let skill = |skill: &muninn_skill::Skill| {
         let page = &skill.page;
-        json!({"name": page.name, "about": page.description, "parts": parts})
+        json!({"name": page.name, "about": page.description, "text": page.text})
     };
     let text = json!({
-        "first": skill(&pair.first, first), "second": skill(&pair.second, second),
+        "first": skill(&pair.first), "second": skill(&pair.second),
     });
     let shown = [&pair.first, &pair.second].map(|skill| format!("skill_{}", skill.page.name));
     let ask = Ask {
@@ -136,9 +115,8 @@ fn ask(asker: &mut Asker<'_>, pair: &Overlap) -> Result<Option<Union>> {
     };
     let answer = Answer::deserialize(asker.ask(&ask, shown.to_vec())?)
         .map_err(|error| Error::Refused("ModelAnswer", error.to_string()))?;
-    Ok((answer.verdict == "one").then(|| Union {
+    Ok((answer.verdict == "one").then_some(Union {
         name: answer.name,
         description: answer.about,
-        same: answer.same.iter().map(|s| (s.second, s.first)).collect(),
     }))
 }

@@ -13,7 +13,7 @@ id = "MUNINN-SKILL-MERGE-002"
 title = "A merge adds nothing and drops only what is there twice"
 manual = false
 design = "design/merging.md"
-ears = { type = "unwanted_behavior", trigger = "the answer of a model brings in a word that neither skill has, or leaves out a part that no other part repeats", system = "skill shelf", action = "refuse the merge" }
+ears = { type = "unwanted_behavior", trigger = "the answer of a model brings in a word that neither skill has, or one skill has code that does not end", system = "skill shelf", action = "refuse the merge, and leave out nothing that the other skill does not say word for word" }
 
 [[requirements]]
 id = "MUNINN-SKILL-MERGE-003"
@@ -34,7 +34,7 @@ id = "MUNINN-SKILL-MERGE-005"
 title = "Only skills for the same readers are merged"
 manual = false
 design = "design/merging.md"
-ears = { type = "ubiquitous", system = "skill shelf", action = "merge only skills of one space, one level and one side of Gate" }
+ears = { type = "ubiquitous", system = "skill shelf", action = "merge only skills of one space, one level and one side of Gate that the same members can see" }
 
 [[requirements]]
 id = "MUNINN-SKILL-MERGE-006"

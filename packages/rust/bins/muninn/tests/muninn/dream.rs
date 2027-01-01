@@ -184,7 +184,6 @@ fn a_dream_merges_skills_only_when_it_is_told_to() {
 
     let union = json!({
         "verdict": "one", "name": "garden-pump", "about": "Garden pump and hose",
-        "same": [{"second": 0, "first": 0}],
     });
     let (address, served) = provider(vec![
         json!({"entities": [], "facts": [], "relations": []}),
