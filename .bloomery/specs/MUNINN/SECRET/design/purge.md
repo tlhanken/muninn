@@ -11,3 +11,5 @@ This is the only case where Muninn destroys anything.
 
 - The IDs of reminders and the marks of summaries are made from their words and stay. Someone who has the files could test guesses of a short secret with them, so change a leaked password as well.
 - Full questions to a model that were kept for tuning are all deleted. The log of dreams in a space where something was purged loses the fingerprints of its questions, in every version.
+- `questions.dropped` in the home counts how often something was forgotten or purged. Work with a model notes the count when it reads and compares it before it sends or writes anything, so words that are gone by then can't come back.
+- In each repository the secret itself goes last. A purge that was cut off can be run again and then does everything.

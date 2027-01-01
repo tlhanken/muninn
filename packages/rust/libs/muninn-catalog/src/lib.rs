@@ -37,6 +37,9 @@ use shelf::Shelf;
 /// The file next to a transcript that says how it was cataloged.
 const RECORD: &str = "catalog.md";
 
+/// The problem that words which were read before may be gone by now.
+const CHANGED: &str = "Changed";
+
 /// What questions to a model took.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Usage {
@@ -127,8 +130,8 @@ pub fn catalog(home: &Home, model: &dyn Model, limit: usize, now: Timestamp) -> 
     let waiting = waiting(&home.lock()?)?;
     for episode in waiting.into_iter().take(limit) {
         if let Err(error) = next(home, model, &episode, &mut summary, now)
-            // Another episode may go better after an answer that made no sense.
-            && error.code() != "ModelAnswer"
+            // Another episode may go better.
+            && !matches!(error.code(), "ModelAnswer" | CHANGED)
         {
             return Err(error);
         }
@@ -156,7 +159,7 @@ pub fn catalog_all(
 
 /// Whether something else may still work now, and this at another time.
 pub fn is_passing(error: &Error) -> bool {
-    matches!(error.code(), "ModelAnswer" | "DailyLimit")
+    matches!(error.code(), "ModelAnswer" | "DailyLimit" | CHANGED)
 }
 
 fn next(
@@ -166,7 +169,7 @@ fn next(
     summary: &mut Summary,
     now: Timestamp,
 ) -> Result<()> {
-    let mut asker = Asker::new(home, model, now);
+    let mut asker = Asker::new(home, model, now)?;
     let mut filed = Filed {
         space: episode.space.name().to_owned(),
         ..Filed::default()
@@ -227,6 +230,8 @@ pub struct Asker<'a> {
     /// The model.
     pub model: &'a dyn Model,
     now: Timestamp,
+    /// How often something had been forgotten when the words were read.
+    drops: u64,
     /// What it took so far.
     pub used: Usage,
     /// What was asked so far.
@@ -235,14 +240,32 @@ pub struct Asker<'a> {
 
 impl<'a> Asker<'a> {
     /// Starts with nothing used.
-    pub fn new(home: &'a Home, model: &'a dyn Model, now: Timestamp) -> Self {
-        Self {
+    pub fn new(home: &'a Home, model: &'a dyn Model, now: Timestamp) -> Result<Self> {
+        Ok(Self {
             home,
             model,
             now,
+            drops: kept::drops(home.root())?,
             used: Usage::default(),
             asked: Vec::new(),
+        })
+    }
+
+    /// Call this before reading the words for a question, under the same lock.
+    pub fn begin(&mut self, home: &Locked<'_>) -> Result<()> {
+        self.drops = kept::drops(home.root())?;
+        Ok(())
+    }
+
+    /// Refuses when something was forgotten or purged since then. It may be
+    /// in the words that were read, so they must not be sent or written.
+    pub fn check(&self, home: &Locked<'_>) -> Result<()> {
+        if kept::drops(home.root())? == self.drops {
+            return Ok(());
         }
+        // Who reads this may not know what was forgotten, or where.
+        let message = "something changed while the model was answering".to_owned();
+        Err(Error::Refused(CHANGED, message))
     }
 
     /// Asks one question about the messages and facts with the IDs in
@@ -251,6 +274,7 @@ impl<'a> Asker<'a> {
         let question = Question::new(ask, shown);
         let written = {
             let home = self.home.lock()?;
+            self.check(&home)?;
             spending::allow(&home, self.model, self.now)?;
             question::keep_prompt(&home, ask, &question.prompt)?;
             let text = question.in_full(ask, self.model, None);
@@ -281,7 +305,11 @@ impl<'a> Asker<'a> {
 
 /// Returns whether it was cataloged here and not by somebody else meanwhile.
 fn one(asker: &mut Asker<'_>, waiting: &Waiting, filed: &mut Filed) -> Result<bool> {
-    let transcript = Space::transcript(&waiting.transcript)?;
+    let transcript = {
+        let home = asker.home.lock()?;
+        asker.begin(&home)?;
+        Space::transcript(&waiting.transcript)?
+    };
     filed.episode = transcript.page.field("id").unwrap_or_default();
     let people = asker.home.people()?;
     let present: Vec<Person> = transcript
@@ -313,6 +341,7 @@ fn one(asker: &mut Asker<'_>, waiting: &Waiting, filed: &mut Filed) -> Result<bo
     if record.exists() {
         return Ok(false);
     }
+    asker.check(&home)?;
     let mut shelf = open(&home, waiting, &transcript)?;
     shelf.file(&items, &verdicts, &mut refused);
     let (kept, repeated) = shelf.write()?;

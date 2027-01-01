@@ -139,7 +139,7 @@ pub fn run_dreams(
     now: Timestamp,
 ) -> Result<DreamReport> {
     let home = Home::create(scratch, now)?;
-    let mut asker = Asker::new(&home, model, now);
+    let mut asker = Asker::new(&home, model, now)?;
     let mut months = Vec::new();
     for month in &dreams.file.month {
         months.push(sum_up(&mut asker, month)?);

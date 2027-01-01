@@ -8,11 +8,13 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::file::{private, write};
+use crate::file::{private, read, write};
 use crate::{Error, Result};
 
 /// The folder in the home.
 pub const FOLDER: &str = "questions.kept";
+/// Counts how often something was forgotten or purged.
+const COUNT: &str = "questions.dropped";
 /// How long a question is kept.
 const SECONDS: i64 = 14 * 86_400;
 
@@ -55,8 +57,22 @@ pub fn drop_old(home: &Path, now: i64) -> Result<usize> {
     Ok(dropped)
 }
 
-/// Deletes every question that was kept.
+/// How often something was forgotten or purged. When this differs from what it
+/// was before, words that were read then may be gone by now.
+pub fn drops(home: &Path) -> Result<u64> {
+    let path = home.join(COUNT);
+    if !path.exists() {
+        return Ok(0);
+    }
+    let wrong = || Error::Refused("Unreadable", path.display().to_string());
+    read(&path)?.trim().parse().map_err(|_| wrong())
+}
+
+/// Deletes every question that was kept, and counts it.
 pub fn drop_all(home: &Path) -> Result<()> {
+    // Counted first, so that no cut can leave it out.
+    let count = drops(home)?.wrapping_add(1);
+    write(&home.join(COUNT), format!("{count}\n").as_bytes())?;
     let folder = home.join(FOLDER);
     if folder.exists() {
         fs::remove_dir_all(&folder).map_err(Error::io(&folder))?;

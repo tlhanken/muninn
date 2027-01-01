@@ -15,6 +15,7 @@ use muninn_vocab::Level;
 use crate::Done;
 
 const LIMIT: &str = "the daily limit was reached";
+const CHANGED: &str = "something changed meanwhile";
 const ANSWER: &str = "the answer of the model made no sense";
 
 /// What one dream did in one space.
@@ -334,6 +335,7 @@ fn reason(code: &str) -> String {
     match code {
         "DailyLimit" => LIMIT,
         "ModelAnswer" => ANSWER,
+        "Changed" => CHANGED,
         code => code,
     }
     .to_owned()

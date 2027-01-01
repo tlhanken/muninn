@@ -3,6 +3,7 @@
 use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::fs;
+use std::path::Path;
 
 use muninn_dream::{Done, Item, Seen, Shown, dream, last, read};
 use muninn_index::{Engine, Index};
@@ -517,4 +518,135 @@ fn forgetting_and_purging_reach_the_questions() {
     house.say(6, &["The kite is red"], Level::Private);
     house.dream(&model, 6).expect("a dream");
     assert!(!house.log("2027-01").contains("fingerprint"));
+}
+
+/// Someone forgets or purges while the model answers the first question that
+/// holds the words.
+struct Meddled<'a> {
+    inner: Standin,
+    home: &'a Home,
+    words: &'a str,
+    meddle: &'a dyn Fn(),
+    asked: Cell<usize>,
+}
+
+impl Model for Meddled<'_> {
+    fn name(&self) -> &str {
+        "standin"
+    }
+    fn clearance(&self) -> Level {
+        Level::Private
+    }
+    fn daily_limit(&self) -> u64 {
+        1_000_000
+    }
+    fn keeps_questions(&self) -> bool {
+        true
+    }
+    fn ask(&self, ask: &Ask<'_>) -> Result<Reply> {
+        if self.asked.get() > 0 {
+            // Nothing that was read before is sent any more.
+            assert!(!ask.text.contains(self.words), "{}", ask.text);
+        }
+        let reply = self.inner.ask(ask);
+        if self.asked.replace(self.asked.get() + 1) == 0 {
+            drop(self.home.lock().expect("nobody holds the lock"));
+            (self.meddle)();
+        }
+        reply
+    }
+}
+
+fn holds(folder: &Path, words: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    for file in fs::read_dir(folder).expect("a folder") {
+        let path = file.expect("a file").path();
+        if path.is_dir() {
+            found.extend(holds(&path, words));
+        } else if String::from_utf8_lossy(&fs::read(&path).expect("a file")).contains(words) {
+            found.push(path.display().to_string());
+        }
+    }
+    found
+}
+
+#[cfg_attr(any(), bloomery("MUNINN-SECRET-PURGE-006"))]
+#[test]
+fn a_purge_while_the_model_answers_is_not_undone() {
+    let word = "xylophone4711";
+    let secret = format!("The safe is opened by {word}");
+    let long = format!("The shed is green {}", "and wide ".repeat(1400));
+    for texts in [vec![secret.as_str()], vec![&long, &secret]] {
+        let house = House::new();
+        house.say(1, &texts, Level::Private);
+        let model = Meddled {
+            inner: Standin::new(Mood::Good, 1_000_000),
+            home: &house.home,
+            words: word,
+            meddle: &|| {
+                let lock = house.home.lock().expect("the lock");
+                purge(&lock, word, "p_robin", day(2)).expect("purged");
+            },
+            asked: Cell::new(0),
+        };
+        dream(&house.home, Some(&model), day(2)).expect("a dream");
+        assert_eq!(holds(house.home.root(), word), Vec::<String>::new());
+        let space = house.home.root().join(format!("spaces/{SPACE}"));
+        let files = muninn_disk::git::committed(&space, |_| true).expect("files");
+        let held = |f: &Vec<u8>| String::from_utf8_lossy(f).contains(word);
+        assert!(!files.values().any(held));
+        let log = house.log("2027-01");
+        assert!(log.contains(": something changed meanwhile\n"), "{log}");
+
+        // The next dream files what is left of it.
+        let done = house.dream(&model.inner, 3).expect("a dream");
+        assert_eq!(done.asked.expect("a model").filed.episodes, 1);
+        assert!(holds(house.home.root(), word).is_empty());
+    }
+}
+
+#[cfg_attr(any(), bloomery("MUNINN-SECRET-PURGE-006"))]
+#[test]
+fn what_is_forgotten_in_a_dream_is_not_asked_about_again() {
+    let house = House::new();
+    let many: Vec<_> = (0..70)
+        .map(|n| format!("Lamp{n} is kind{n} of thing"))
+        .collect();
+    let many: Vec<_> = many.iter().map(String::as_str).collect();
+    house.say(1, &many, Level::Private);
+    house
+        .dream(&Standin::new(Mood::Good, 1_000_000), 2)
+        .expect("a dream");
+    // The first and the second question of the summary hold 60 and 10 facts.
+    let pages = holds(
+        &house.home.root().join(format!("spaces/{SPACE}/pages")),
+        "is kind",
+    );
+    let ids: Vec<_> = pages
+        .iter()
+        .map(|page| {
+            let text = fs::read_to_string(page).expect("a page");
+            let id = text.split("- [").nth(1).expect("a fact");
+            id.split(']').next().expect("an ID").to_owned()
+        })
+        .collect();
+    assert_eq!(ids.len(), 70);
+    let model = Meddled {
+        inner: Standin::new(Mood::Good, 1_000_000),
+        home: &house.home,
+        words: "Lamp",
+        meddle: &|| {
+            let lock = house.home.lock().expect("the lock");
+            muninn_catalog::forget(&lock, &ids, "p_robin", day(40)).expect("forgotten");
+        },
+        asked: Cell::new(0),
+    };
+    dream(&house.home, Some(&model), day(40)).expect("a dream");
+    assert_eq!(model.asked.get(), 1);
+    assert!(!house.home.root().join("questions.kept").exists());
+    assert!(
+        house
+            .log("2027-02")
+            .contains("- Left month or year 2027-01: something changed")
+    );
 }

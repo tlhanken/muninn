@@ -59,31 +59,40 @@ fn purge_folder(
     now: Timestamp,
     purged: &mut Purged,
 ) -> Result<()> {
-    let found = change_files(folder, folder, |path, bytes| clean(path, bytes, secret))?;
-    // Older versions can hold it when the current files do not, so every
-    // history is rewritten.
-    let hidden = Cell::new(false);
+    // First only to look. Older versions can hold it when the current files do
+    // not, so every history is read.
+    let (found, hidden) = (Cell::new(0), Cell::new(false));
     let named = RefCell::new(BTreeSet::new());
+    change_files(folder, folder, |path, bytes| {
+        found.set(found.get() + usize::from(clean(path, bytes, secret).is_some()));
+        None
+    })?;
     git::rewrite(folder, |path, bytes| {
         let cleaned = clean(path, bytes, secret);
         let kept = cleaned.as_deref().unwrap_or(bytes);
-        named
-            .borrow_mut()
-            .extend(still_named(folder, path, kept, secret));
+        let places = still_named(folder, path, kept, secret);
+        named.borrow_mut().extend(places);
         hidden.set(hidden.get() || cleaned.is_some());
-        cleaned
+        None
     })?;
-    if found > 0 || hidden.get() {
+    if found.get() > 0 || hidden.get() {
+        // The secret goes last. If this is cut off, the next purge still finds
+        // it and does the rest again.
         change_files(folder, folder, without_fingerprints)?;
-        git::rewrite(folder, without_fingerprints)?;
-        leave_note(folder, found, by, now)?;
+        leave_note(folder, found.get(), by, now)?;
+        git::rewrite(folder, |path, bytes| {
+            let bare = without_fingerprints(path, bytes);
+            let cleaned = clean(path, bare.as_deref().unwrap_or(bytes), secret);
+            cleaned.or(bare)
+        })?;
+        change_files(folder, folder, |path, bytes| clean(path, bytes, secret))?;
         if git::has_remote(folder)? {
             let remote = format!("remote of {}", folder.display());
             purged.unreachable.push(remote);
         }
     }
     purged.unreachable.extend(named.into_inner());
-    purged.files += found;
+    purged.files += found.get();
     Ok(())
 }
 

@@ -160,7 +160,8 @@ fn one(
     now: Timestamp,
 ) -> Result<bool> {
     let (wanted, page) = {
-        let _lock = home.lock()?;
+        let lock = home.lock()?;
+        asker.begin(&lock)?;
         let taken = |(name, page): &(String, Page)| name == period && !is_period(page);
         if space.pages()?.iter().any(taken) {
             return Ok(false);
@@ -176,7 +177,8 @@ fn one(
         return Ok(false);
     }
 
-    let _lock = home.lock()?;
+    let lock = home.lock()?;
+    asker.check(&lock)?;
     if plan(space, period)?.made_from != wanted.made_from {
         // The facts changed while the model was thinking.
         return Ok(false);

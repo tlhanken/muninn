@@ -62,7 +62,7 @@ pub struct Left {
 /// says what was done even when this returns an error.
 pub fn dream(home: &Home, model: &dyn Model, dream: &mut Dream, now: Timestamp) -> Result<()> {
     catalog_all(home, model, &mut dream.filed, now)?;
-    let mut asker = Asker::new(home, model, now);
+    let mut asker = Asker::new(home, model, now)?;
     summary::sum_up(home, &mut asker, now, dream)?;
     twins::propose(home, &mut asker, now, dream)
 }

@@ -50,7 +50,8 @@ pub(crate) fn propose(
     let spaces = home.lock()?.spaces()?;
     for space in spaces {
         let pairs = {
-            let _lock = home.lock()?;
+            let lock = home.lock()?;
+            asker.begin(&lock)?;
             find(&space, asker.model.clearance())?
         };
         if pairs.is_empty() {
@@ -62,7 +63,11 @@ pub(crate) fn propose(
         let Some(same) = dream.note(asker, (space.name(), None), same)? else {
             continue;
         };
-        let _lock = home.lock()?;
+        let lock = home.lock()?;
+        let fresh = asker.check(&lock);
+        if dream.note(asker, (space.name(), None), fresh)?.is_none() {
+            continue;
+        }
         for (_, twins) in pairs.iter().enumerate().filter(|(n, _)| same.contains(n)) {
             let Twins {
                 id, keep, merge, ..
