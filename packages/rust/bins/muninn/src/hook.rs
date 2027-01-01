@@ -130,9 +130,8 @@ fn visit(
 ) -> Result<Visit, Error> {
     let clearance = match clearance {
         None => Level::Open,
-        Some(word) => Level::parse(word).ok_or_else(|| {
-            Error::Refused("InvalidRequest", format!("cannot read `{word}`"))
-        })?,
+        Some(word) => Level::parse(word)
+            .ok_or_else(|| Error::Refused("InvalidRequest", format!("cannot read `{word}`")))?,
     };
     Ok(Visit {
         session,

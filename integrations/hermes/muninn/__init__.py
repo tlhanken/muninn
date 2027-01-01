@@ -29,6 +29,8 @@ from .reach import Direct, Gate, Refused, Unreachable
 logger = logging.getLogger(__name__)
 
 SETTINGS = "muninn.json"
+# Written by nix/hermes.nix. Otherwise there is none.
+DEFAULTS = Path(__file__).parent / "defaults.json"
 LEVELS = ["open", "private", "keep-local"]
 # Where whoever types is the owner of this computer. A web hook has no user either, but is nobody.
 OWN_PLATFORMS = {"cli", "tui", "gui", "desktop", "acp", "local"}
@@ -109,7 +111,7 @@ class MuninnProvider(MemoryProvider):
         if kwargs.get("agent_context", "primary") != "primary":
             return
         try:
-            self._settings = _read_settings(home / SETTINGS)
+            self._settings = {**_read_settings(DEFAULTS), **_read_settings(home / SETTINGS)}
             self._reach = self._find()
         except ValueError as error:
             logger.warning("Muninn is off: %s", error)

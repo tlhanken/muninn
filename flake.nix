@@ -8,6 +8,7 @@
   };
 
   outputs = {
+    self,
     nixpkgs,
     bloomery,
     ...
@@ -16,5 +17,21 @@
       inherit nixpkgs;
       root = ./.;
       systems = ["x86_64-linux"];
+    }
+    // {
+      nixosModules.default = import ./nix/hermes.nix {inherit (self) packages;};
+      homeManagerModules.default = self.nixosModules.default;
+      # For a Hermes without those modules, such as one in Gladsheim.
+      lib.withMuninn = hermes:
+        hermes.override (old: {
+          extraPythonPackages =
+            (old.extraPythonPackages or [])
+            ++ [
+              (import ./nix/hermes-plugin.nix {
+                inherit (nixpkgs) lib;
+                inherit (hermes) python;
+              })
+            ];
+        });
     };
 }

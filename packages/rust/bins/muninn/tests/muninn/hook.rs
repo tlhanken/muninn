@@ -94,7 +94,10 @@ fn a_request_that_fails_does_not_stop_the_next() {
         .collect();
     let fine: Vec<_> = answers.iter().map(|answer| answer["ok"] == true).collect();
     assert_eq!((status, fine), (1, vec![false, false, true, true, true]));
-    assert_eq!((&answers[3]["closed"], &answers[4]["closed"]), (&json!(1), &json!(0)));
+    assert_eq!(
+        (&answers[3]["closed"], &answers[4]["closed"]),
+        (&json!(1), &json!(0))
+    );
 }
 
 #[cfg_attr(any(), bloomery("MUNINN-HERMES-HOOK-001"))]

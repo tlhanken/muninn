@@ -174,12 +174,10 @@ fn an_agent_can_note_and_search_but_not_pose_as_a_person() {
 #[test]
 fn recall_offers_what_is_trusted_and_known() {
     let household = Household::new();
-    let saved = household.hook(&json!({
-        "op": "save", "session": "earlier", "people": ["p_robin", "a_muninn"],
-        "messages": [
-            {"by": "p_robin", "text": "No meat for me, and kites on Sunday", "key": "k1"},
-        ],
-    }));
+    let saved = household.save(
+        "earlier",
+        &json!([{"key": "k1", "by": "person", "text": "No meat for me, and kites on Sunday"}]),
+    );
     let place = saved["stored"][0].as_str().expect("an entry");
     let labels = Labels {
         since: None,
@@ -228,12 +226,10 @@ fn recall_offers_what_is_trusted_and_known() {
 #[test]
 fn recall_recommends_what_fits_the_work() {
     let household = Household::new();
-    let saved = household.hook(&json!({
-        "op": "save", "session": "earlier", "people": ["p_robin", "a_muninn"],
-        "messages": [
-            {"by": "p_robin", "text": "The kiln needs a new door", "key": "k1"},
-        ],
-    }));
+    let saved = household.save(
+        "earlier",
+        &json!([{"key": "k1", "by": "person", "text": "The kiln needs a new door"}]),
+    );
     let place = &saved["stored"][0];
     let answers = talk(
         &household,

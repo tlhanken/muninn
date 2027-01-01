@@ -1,0 +1,20 @@
+[build-system]
+build-backend = "setuptools.build_meta"
+requires = ["setuptools"]
+
+[project]
+dependencies = []
+description = "Plain-text memory for Hermes"
+license = "MIT"
+name = "muninn-hermes"
+requires-python = ">=3.14"
+version = "0.2.0"
+
+[project.entry-points."hermes_agent.memory_providers"]
+muninn = "muninn"
+
+[tool.setuptools]
+packages = ["muninn"]
+
+[tool.setuptools.package-data]
+muninn = ["*.json", "plugin.yaml"]

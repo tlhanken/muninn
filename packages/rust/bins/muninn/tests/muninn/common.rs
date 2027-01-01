@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use muninn::Streams;
-use serde_json::Value;
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 /// The exit status, the output and the problems.
@@ -62,5 +62,19 @@ impl Household {
     pub fn hook(&self, request: &Value) -> Value {
         let (_, out, err) = self.run(&["hook"], &request.to_string());
         serde_json::from_str(&out).unwrap_or_else(|_| panic!("{out}{err}"))
+    }
+
+    /// Uses a tool as the Hermes plugin does, with p_robin and a_muninn present.
+    pub fn tool(&self, session: &str, tool: &str, arguments: &Value) -> Value {
+        let answer = self.hook(&json!({
+            "op": "call", "session": session, "people": ["p_robin", "a_muninn"],
+            "agent": "a_muninn", "clearance": "private", "tool": tool, "arguments": arguments,
+        }));
+        assert_eq!(answer["ok"], true, "{answer}");
+        answer["result"].clone()
+    }
+
+    pub fn save(&self, session: &str, messages: &Value) -> Value {
+        self.tool(session, "save_messages", &json!({"messages": messages}))
     }
 }

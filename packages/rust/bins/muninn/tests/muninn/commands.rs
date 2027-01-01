@@ -10,14 +10,13 @@ use serde_json::{Value, json};
 use crate::common::{Household, run};
 
 fn talk(household: &Household) {
-    let answer = household.hook(&json!({
-        "op": "save", "session": "1", "people": ["p_robin", "a_muninn"],
-        "messages": [
-            {"by": "p_robin", "text": "The boiler code is zebra-lamp."},
-            {"by": "a_muninn", "text": "The boiler manual is online."},
-        ],
-    }));
-    assert_eq!(answer["ok"], true, "{answer}");
+    household.save(
+        "1",
+        &json!([
+            {"key": "k1", "by": "person", "text": "The boiler code is zebra-lamp."},
+            {"key": "k2", "by": "agent", "text": "The boiler manual is online."},
+        ]),
+    );
     household.hook(&json!({"op": "end", "session": "1", "people": ["p_robin", "a_muninn"]}));
 }
 
@@ -42,10 +41,7 @@ fn a_person_can_search_confirm_and_look_after_a_home() {
     assert_eq!(household.ok(&search[..4], ""), "0 found\n");
     assert_eq!(household.ok(&["verify"], ""), "0 problems\n");
 
-    let entries = household.hook(&json!({
-        "op": "recall", "session": "2", "people": ["p_robin"], "clearance": "private",
-        "question": "boiler",
-    }));
+    let entries = household.tool("2", "recall", &json!({"question": "boiler"}));
     let id = entries["entries"][0]["id"]
         .as_str()
         .expect("an ID")
@@ -74,10 +70,7 @@ fn a_home_is_ready_only_with_a_backup_that_holds_everything() {
     household.ok(&["backup", copy.to_str().expect("a path")], "");
     assert!(!copy.join("index.qmd").exists());
     assert!(household.ok(&["ready"], "").contains("yes  a backup"));
-    household.hook(&json!({
-        "op": "save", "session": "3", "people": ["p_robin"],
-        "messages": [{"by": "p_robin", "text": "new"}],
-    }));
+    household.save("3", &json!([{"key": "k3", "by": "person", "text": "new"}]));
     assert_eq!(household.run(&["ready"], "").0, 1);
     let new = household.path("new host");
     let (copy, new) = (

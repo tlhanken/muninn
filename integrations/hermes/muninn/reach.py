@@ -189,7 +189,9 @@ class Gate:
             if not result.get("isError"):
                 return json.loads(text)
         except urllib.error.HTTPError as error:
-            raise Unreachable(f"Gate answered {error.code}: {error.read(500).decode(errors='replace')}") from error
+            with error:
+                said = error.read(500).decode(errors="replace")
+            raise Unreachable(f"Gate answered {error.code}: {said}") from error
         except (OSError, ValueError, LookupError, TypeError) as error:
             raise Unreachable(str(error)) from error
         raise (Unreachable if result.get("_meta", {}).get("muninn/retry") else Refused)(text)
