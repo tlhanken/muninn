@@ -24,6 +24,7 @@ const OLD: &str = ".git-muninn-old";
 /// An episode that has gone missing from the folder stays in the history and
 /// in every later commit, so that `verify` can name it and it can be restored.
 pub fn commit(folder: &Path, message: &str, seconds: i64) -> Result<bool> {
+    settle(folder)?;
     let repo = open(folder)?;
     let head = head(&repo)?;
     let old = head.map(|id| tree_of(&repo, id)).transpose()?;
@@ -78,14 +79,12 @@ pub fn has_remote(folder: &Path) -> Result<bool> {
 /// `change` gets a file's path and content, and returns new content if it
 /// differs.
 pub fn rewrite(folder: &Path, change: impl Fn(&str, &[u8]) -> Option<Vec<u8>>) -> Result<()> {
+    settle(folder)?;
     let old = open(folder)?;
     let Some(tip) = head(&old)? else {
         return Ok(());
     };
     let scratch = folder.join(NEW);
-    if scratch.exists() {
-        fs::remove_dir_all(&scratch).map_err(Error::io(&scratch))?;
-    }
     let new = gix::init(&scratch).map_err(Error::git)?;
     let mut rewriter = Rewriter {
         old: &old,
@@ -115,12 +114,32 @@ pub fn rewrite(folder: &Path, change: impl Fn(&str, &[u8]) -> Option<Vec<u8>>) -
     write_index(&repo, tree)
 }
 
-fn open(folder: &Path) -> Result<gix::Repository> {
+/// Clears up after a rewrite that was cut off. The caller holds the lock of the
+/// home, because another program may be in the middle of one.
+pub fn settle(folder: &Path) -> Result<()> {
+    restore(folder)?;
+    // With a history in place, the old one was only waiting to be deleted.
+    for rest in [OLD, NEW].map(|name| folder.join(name)) {
+        if rest.exists() {
+            fs::remove_dir_all(&rest).map_err(Error::io(&rest))?;
+        }
+    }
+    Ok(())
+}
+
+/// Goes back to the old history when a rewrite was cut off before the new one
+/// was in place.
+fn restore(folder: &Path) -> Result<()> {
     let (git, aside) = (folder.join(".git"), folder.join(OLD));
-    // A crash in the middle of a rewrite: go back to the history before it.
     if aside.exists() && !git.exists() {
         fs::rename(&aside, &git).map_err(Error::io(&git))?;
     }
+    Ok(())
+}
+
+fn open(folder: &Path) -> Result<gix::Repository> {
+    restore(folder)?;
+    let git = folder.join(".git");
     if git.exists() {
         gix::open(folder).map_err(Error::git)
     } else {

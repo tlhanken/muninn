@@ -59,6 +59,7 @@ fn purge_folder(
     now: Timestamp,
     purged: &mut Purged,
 ) -> Result<()> {
+    git::settle(folder)?;
     // First only to look. Older versions can hold it when the current files do
     // not, so every history is read.
     let (found, hidden) = (Cell::new(0), Cell::new(false));

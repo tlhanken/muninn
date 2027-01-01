@@ -149,3 +149,55 @@ fn a_purge_finds_every_way_of_writing_it() {
         ]
     );
 }
+
+#[cfg_attr(any(), bloomery("MUNINN-SECRET-PURGE-007"))]
+#[test]
+fn a_purge_that_was_cut_off_can_be_run_again() {
+    let household = Household::new();
+    let copy = household.folder.path().join("copy");
+    let talk = visit("chat 1", &["p_robin"]);
+    household.save(&talk, said("p_robin", "the word is swordfish"), 0);
+    end(&household.lock(), &talk, at(1)).expect("ended");
+    let space = household.spaces().remove(0);
+    let registry = household.home.root().join("registry");
+    // As after a cut while the old history was being deleted.
+    let cut = |folder: &Path| {
+        for name in [".git-muninn-old", ".git-muninn-new"] {
+            let rest = folder.join(name);
+            fs::create_dir_all(&rest).expect("a folder");
+            fs::write(rest.join("part"), "swordfish").expect("a file");
+        }
+    };
+    cut(space.path());
+    cut(&registry);
+    purge(&household.lock(), "swordfish", "p_robin", at(2)).expect("purged");
+    assert_eq!(
+        holds(household.folder.path(), "swordfish"),
+        Vec::<String>::new()
+    );
+
+    // No backup takes the rest along, and the next commit clears it too.
+    cut(space.path());
+    backup(&household.lock(), &copy, at(3)).expect("a backup");
+    assert_eq!(
+        holds(household.folder.path(), "swordfish"),
+        Vec::<String>::new()
+    );
+    cut(space.path());
+    household.save(&talk, said("p_robin", "hello"), 4);
+    end(&household.lock(), &talk, at(5)).expect("ended");
+    assert_eq!(
+        holds(household.folder.path(), "swordfish"),
+        Vec::<String>::new()
+    );
+
+    // Cut between the two renames, the old history is the one that counts.
+    let (commits, _) = history(space.path());
+    fs::rename(
+        space.path().join(".git"),
+        space.path().join(".git-muninn-old"),
+    )
+    .expect("moved");
+    purge(&household.lock(), "nothing like it", "p_robin", at(6)).expect("purged");
+    assert_eq!(history(space.path()).0, commits);
+}

@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use muninn_disk::file::{private, read, sync_folder, write};
-use muninn_disk::kept;
+use muninn_disk::{git, kept};
 use muninn_transcript::Timestamp;
 
 use crate::{Error, Home, Locked, Result, Space, save};
@@ -39,6 +39,10 @@ pub fn backup(home: &Locked<'_>, target: &Path, now: Timestamp) -> Result<Drill>
         return Err(Error::Refused("NotABackup", message));
     }
     remember(home, &target)?;
+    for folder in home.repositories()? {
+        // An old history may hold what was purged.
+        git::settle(&folder)?;
+    }
     let new = beside(&target, "new");
     remove(&new)?;
     copy(home.root(), &new)?;
