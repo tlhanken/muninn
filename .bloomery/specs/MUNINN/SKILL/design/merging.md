@@ -21,7 +21,7 @@ The model only judges. It never writes a line of the new skill, because a small 
 
 1. The skill that was used more stays whole.
 2. Below it, under a heading with its description, comes the other one.
-3. What the first one says word for word, under the same heading, is left out of the second. Only spaces, the mark at the end and a capital at the start may differ, and in a part with code nothing may.
+3. What the first one says word for word, under the same headings and the same leading line such as `Never:`, is left out of the second. Only spaces, the mark at the end and a capital at the start may differ, and in a part with code nothing may.
 4. The name and the description may use only words that are in the two skills.
 
 The model has no say in what is left out, because the text of a skill could talk it into dropping a rule. So the result is longer than what a person would write, and two parts that say the same in other words both stay. An agent that uses the skill can tidy it later, like any other.

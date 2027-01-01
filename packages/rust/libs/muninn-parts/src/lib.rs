@@ -75,9 +75,30 @@ fn is_heading(block: &str) -> bool {
     block.trim_start().starts_with('#') && rest.starts_with(' ')
 }
 
-/// Whether a part says what the next ones are about, such as `Never do:`.
+/// Whether a part says what the next ones are about.
 fn is_title(block: &str) -> bool {
-    is_heading(block) || block.trim_end().ends_with(':')
+    is_heading(block) || is_lead(block)
+}
+
+/// Such as `Never do:`, a line that is all bold, or one that is underlined.
+fn is_lead(block: &str) -> bool {
+    let block = block.trim();
+    let underlined = block.lines().count() > 1
+        && block.lines().next_back().is_some_and(|line| {
+            ['=', '-']
+                .iter()
+                .any(|mark| line.trim_matches(*mark).is_empty())
+        });
+    let bold = ["**", "__"]
+        .iter()
+        .any(|mark| block.len() > 4 && block.starts_with(mark) && block.ends_with(mark));
+    block.ends_with(':') || underlined || bold
+}
+
+/// How deep a heading is, from 1, or `None` if this is none.
+fn depth(block: &str) -> Option<usize> {
+    let block = block.trim_start();
+    is_heading(block).then(|| block.len() - block.trim_start_matches('#').len())
 }
 
 /// A part as it is compared. Only spaces, the mark at the end and the size
@@ -105,21 +126,37 @@ fn plain(block: &str) -> String {
     }
 }
 
-/// Each part with what stands above it: nothing, or the last title.
-fn titled<'a>(parts: &[&'a str]) -> Vec<(Option<String>, &'a str)> {
-    let mut title = None;
+/// Each part with all that stands above it: the headings it is under, and
+/// the last line that leads to it.
+fn titled<'a>(parts: &[&'a str]) -> Vec<(Vec<String>, &'a str)> {
+    let mut headings: Vec<(usize, String)> = Vec::new();
+    let mut lead = None;
     let mut all = Vec::new();
     for part in parts {
-        if is_title(part) {
-            title = Some(plain(part));
+        if let Some(deep) = depth(part) {
+            headings.retain(|(above, _)| *above < deep);
+            headings.push((deep, plain(part)));
+            lead = None;
+        } else if is_lead(part) {
+            lead = Some(plain(part));
         }
-        all.push((title.clone(), *part));
+        let above = headings.iter().map(|(_, title)| title.clone());
+        all.push((above.chain(lead.clone()).collect(), *part));
     }
     all
 }
 
+/// Whether a title ends what stands under another one.
+fn ends(title: &str, above: &str) -> bool {
+    match (depth(title), depth(above)) {
+        (Some(next), Some(above)) => next <= above,
+        (None, Some(_)) => false,
+        _ => is_title(title),
+    }
+}
+
 /// What the second text says and the first does not, and the parts that the
-/// first has too, under the same title.
+/// first has too, under the same titles.
 pub fn repeated(first: &str, second: &str) -> (String, Vec<String>) {
     let (stay, parts) = (blocks(first), titled(&blocks(second)));
     let known: BTreeSet<_> = titled(&stay)
@@ -134,8 +171,8 @@ pub fn repeated(first: &str, second: &str) -> (String, Vec<String>) {
     // A title goes with the last thing below it.
     for n in 0..parts.len() {
         if is_title(parts[n].1) {
-            let below = (n + 1..parts.len()).take_while(|m| !is_title(parts[*m].1));
-            let below: Vec<_> = below.collect();
+            let below = (n + 1..parts.len()).take_while(|m| !ends(parts[*m].1, parts[n].1));
+            let below: Vec<_> = below.filter(|m| !is_title(parts[*m].1)).collect();
             gone[n] = !below.is_empty() && below.iter().all(|m| gone[*m]);
         }
     }
@@ -199,6 +236,14 @@ mod tests {
             ("# Do\n\n- Wait.", "# Avoid\n\n- Wait."),
             ("Never:\n\n- Wait.", "- Wait."),
             ("- Wait.", "Never:\n- Wait."),
+            ("- Wait.", "Never\n-----\n\n- Wait."),
+            ("- Wait.", "**Never**\n\n- Wait."),
+            (
+                "# Pump\nNever:\n- Dry.",
+                "# Hose\nNever:\n- Dry.\n- Fold it.",
+            ),
+            ("# Do\n## Pump\n- Wait.", "# Avoid\n## Pump\n- Wait."),
+            ("# Do\n## Pump\n# Else\n- Wait.", "# Do\n- Wait."),
         ] {
             assert_eq!(
                 repeated(first, second),
@@ -209,6 +254,14 @@ mod tests {
         // A title goes only when nothing is left below it.
         let (rest, gone) = repeated("# A\n- a\n# B\n- b\n", "# A\n- a\n# B\n- b\n- c\n");
         assert_eq!((rest.as_str(), gone.len()), ("# B\n- c\n", 3));
+        let deep = "# A\n## B\nDo:\n- b\n## C\n- c\n";
+        assert_eq!(
+            repeated(deep, deep),
+            (
+                String::new(),
+                blocks(deep).iter().map(|p| p.trim().to_owned()).collect()
+            )
+        );
     }
 
     #[test]
