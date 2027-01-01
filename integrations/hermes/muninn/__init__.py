@@ -372,7 +372,7 @@ class MuninnProvider(MemoryProvider):
         settings.setdefault("agent", "a_hermes")
         for key in ("people", "chats"):
             # The same number can be somebody else on another platform.
-            bare = [name for name in settings.get(key, {}) if not re.fullmatch(r"[a-z_]+:.+", name)]
+            bare = [name for name in settings.get(key, {}) if not re.fullmatch(r"[a-z0-9_-]+:.+", name)]
             if bare:
                 raise ValueError(f"`{key}` in {SETTINGS} names {bare[0]} without its platform, such as telegram:{bare[0]}")
         missing = [name for name in ("home", "owner") if not settings.get(name)]
