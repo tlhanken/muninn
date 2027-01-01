@@ -10,6 +10,7 @@ mod merge;
 mod proposal;
 mod source;
 mod summary;
+pub mod trial;
 mod twins;
 
 use std::collections::BTreeMap;

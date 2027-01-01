@@ -22,6 +22,12 @@ pub struct Golden {
     pub revision: String,
 }
 
+/// A fingerprint of some files.
+pub(crate) fn revision(files: &[&str]) -> String {
+    let digest = Sha256::digest(files.join("\0").as_bytes());
+    digest.iter().take(6).map(|b| format!("{b:02x}")).collect()
+}
+
 /// One conversation.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -102,15 +108,10 @@ impl Golden {
     pub fn load(folder: &Path) -> Result<Self> {
         let conversations = read(&folder.join("conversations.toml"))?;
         let questions = read(&folder.join("questions.toml"))?;
-        let digest = Sha256::new()
-            .chain_update(&conversations)
-            .chain_update([0])
-            .chain_update(&questions)
-            .finalize();
         let golden = Self {
             conversations: parse::<Conversations>(&conversations)?.conversation,
             questions: parse::<Questions>(&questions)?.question,
-            revision: digest.iter().take(6).map(|b| format!("{b:02x}")).collect(),
+            revision: revision(&[&conversations, &questions]),
         };
         golden.validate()?;
         Ok(golden)

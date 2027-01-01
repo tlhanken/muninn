@@ -31,7 +31,7 @@ rdeps = 3
 rdeps = 7
 
 [crates."muninn-librarian"]
-rdeps = 4
+rdeps = 5
 
 [crates."muninn-meaning"]
 rdeps = 8

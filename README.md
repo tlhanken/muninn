@@ -141,6 +141,8 @@ format number are read as version 1: only their links are checked.
 `scripts/compare-models.sh` does the second one with three cheap cloud models.
 
 The second one files facts with a model first and compares them with the best search that needs none.
+`muninn eval packages/rust/libs/muninn-eval/golden-dreams --gate --model model.toml` measures the
+two questions that only a dream asks.
 [docs/baseline.md](docs/baseline.md) holds the results that later layers have to beat.
 
 ## Build it

@@ -26,6 +26,15 @@ pub(crate) struct Said {
     joined: Vec<Timestamp>,
 }
 
+impl Group {
+    /// Facts that anybody may see, for a trial.
+    pub(crate) const MADE_UP: Self = Self {
+        trust: Trust::Trusted,
+        level: Level::Open,
+        joined: 0,
+    };
+}
+
 impl Said {
     pub(crate) fn read(space: &Space) -> Result<Self> {
         let since = space.members().iter();

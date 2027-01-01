@@ -34,10 +34,10 @@ numbers of the facts that the line rests on.";
 
 /// A fact of the time that is summed up.
 #[derive(Clone, Debug)]
-struct Source {
-    about: String,
-    fact: Fact,
-    group: Group,
+pub(crate) struct Source {
+    pub(crate) about: String,
+    pub(crate) fact: Fact,
+    pub(crate) group: Group,
 }
 
 /// What a page should be made from.
@@ -171,7 +171,7 @@ fn one(
     if made_from.as_ref() == Some(&wanted.made_from) {
         return Ok(false);
     }
-    let lines = ask(&wanted.sources, period, asker)?;
+    let (lines, _) = ask(&wanted.sources, period, asker)?;
     if lines.is_empty() && page.is_none() {
         return Ok(false);
     }
@@ -228,7 +228,12 @@ struct Line {
     facts: Vec<usize>,
 }
 
-fn ask(sources: &[Source], period: &str, asker: &mut Asker<'_>) -> Result<Vec<Fact>> {
+/// The lines that passed every check, and how many did not.
+pub(crate) fn ask(
+    sources: &[Source],
+    period: &str,
+    asker: &mut Asker<'_>,
+) -> Result<(Vec<Fact>, usize)> {
     let clearance = asker.model.clearance();
     let mut groups: BTreeMap<Group, Vec<&Source>> = BTreeMap::new();
     for source in sources.iter().filter(|s| s.group.level <= clearance) {
@@ -248,7 +253,7 @@ fn ask(sources: &[Source], period: &str, asker: &mut Asker<'_>) -> Result<Vec<Fa
             },
         }}},
     });
-    let mut lines = Vec::new();
+    let (mut lines, mut refused) = (Vec::new(), 0);
     let enough = groups.values().filter(|group| group.len() >= FEWEST);
     for part in enough.flat_map(|group| group.chunks(MOST)) {
         let fact = |(n, s): (usize, &&Source)| {
@@ -269,9 +274,11 @@ fn ask(sources: &[Source], period: &str, asker: &mut Asker<'_>) -> Result<Vec<Fa
         let answer = Answer::deserialize(answer)
             .map_err(|error| Error::Refused("ModelAnswer", error.to_string()))?;
         let checked = answer.lines.iter().filter_map(|l| check(l, part, period));
-        lines.extend(checked.take(LINES));
+        let checked: Vec<_> = checked.collect();
+        refused += answer.lines.len() - checked.len();
+        lines.extend(checked.into_iter().take(LINES));
     }
-    Ok(lines)
+    Ok((lines, refused))
 }
 
 /// The line as a fact, or `None` when it says more than what it rests on.

@@ -8,7 +8,7 @@ use std::{env, fs, process};
 
 use muninn_agent::{Server, Stopped};
 use muninn_by_hand::{Reader, Skills, Told};
-use muninn_eval::{Golden, Helpers};
+use muninn_eval::{Dreams, Golden, Helpers};
 use muninn_index::Index;
 use muninn_meaning::{Meaning, MiniLm};
 use muninn_model::Model;
@@ -549,10 +549,19 @@ fn ready(args: &Args) -> Outcome {
 }
 
 fn eval(args: &Args, folder: &Path) -> Outcome {
-    let golden = Golden::load(folder)?;
     let scratch = env::temp_dir().join(format!("muninn-eval-{}-{}", process::id(), now().unix()));
     let model = args.option("model").map(Path::new);
     let model = model.map(|path| args.model(path)).transpose()?;
+    if let Some(dreams) = Dreams::load(folder, args.has("gate"))? {
+        let model = model.ok_or_else(|| Failure::Usage("--model is missing".to_owned()))?;
+        let report = muninn_eval::run_dreams(&dreams, &scratch, &model, now());
+        let removed = fs::remove_dir_all(&scratch);
+        let text = report?.to_string();
+        removed.map_err(|error: io::Error| Error::Io(scratch, error))?;
+        let json = json!({"report": text});
+        return Ok(Told::new(text, json));
+    }
+    let golden = Golden::load(folder)?;
     let meaning = args.option("meaning").map(Path::new);
     let meaning = meaning.map(MiniLm::open).transpose()?;
     let qmd = args.option("qmd").map(Path::new);

@@ -3,7 +3,9 @@
 # one report for each. Sends nothing but made-up words. Also installs QMD,
 # because facts have to add something to that. QMD needs Node 22 or later.
 # QMD alone gets 50 of the 100 questions right. Facts have to reach 66, without
-# a leak.
+# a leak. Each model also sums up 10 made-up months and looks for double pages,
+# as a dream does. It should do at least 8 months well, find 15 of 20 double
+# pages, and take at most 1 of 20 different pairs for one.
 #
 #   scripts/compare-models.sh [MODEL...]
 #
@@ -38,7 +40,7 @@ address = "$address"
 model = "$model"
 key_file = "$key"
 clearance = "private"
-daily_limit_usd = 0.50
+daily_limit_usd = 0.45
 input_usd = 1.0
 output_usd = 3.0
 
@@ -57,6 +59,15 @@ TOML
 		echo "A LEAK was found, see $report"
 	else
 		echo "No result for $model."
+	fi
+	dreams=${report%.md}-dreams.md
+	sed 's/^daily_limit_usd = .*/daily_limit_usd = 0.05/' "$work/model.toml" >"$work/dreams.toml"
+	if "$muninn" eval "$root/packages/rust/libs/muninn-eval/golden-dreams" --gate \
+		--model "$work/dreams.toml" >"$work/report"; then
+		mv "$work/report" "$dreams"
+		grep -E '^- (Months|Double|Different)' "$dreams"
+	else
+		echo "No dreams from $model."
 	fi
 done
 echo "The reports are in $reports"

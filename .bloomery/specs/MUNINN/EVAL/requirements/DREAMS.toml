@@ -1,0 +1,16 @@
+schema_version = 1
+group = "DREAMS"
+
+[[requirements]]
+id = "MUNINN-EVAL-DREAMS-001"
+title = "The questions of a dream are measured"
+manual = false
+design = "design/dreams.md"
+ears = { type = "event", trigger = "an evaluation is given made-up months and pairs", system = "evaluation runner", action = "ask about them like a dream does, and report the months summed up well, the double pages found and the different pages taken for one" }
+
+[[requirements]]
+id = "MUNINN-EVAL-DREAMS-002"
+title = "Held-out dreams wait for the gate"
+manual = false
+design = "design/dreams.md"
+ears = { type = "unwanted_behavior", trigger = "held-out months and pairs are asked without the gate", system = "evaluation runner", action = "refuse" }

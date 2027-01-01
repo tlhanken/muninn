@@ -118,7 +118,8 @@ Check and measure
   check FOLDER                         List what is wrong with pages. Changes nothing.
   schema                               Print the JSON Schema that extraction must follow
   eval FOLDER [--limit N] [--gate] [--model FILE] [--meaning FOLDER]
-                                       Ask the questions in a golden set
+                                       Ask the questions in a golden set. One with
+                                       `dreams.toml` needs --model
 ";
 
 /// Where a command reads and writes.

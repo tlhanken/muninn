@@ -19,7 +19,7 @@ use crate::source::{Said, facts, forgotten, relations};
 use crate::summary::hex;
 
 /// The most pairs in one space and dream.
-const MOST: usize = 30;
+pub(crate) const MOST: usize = 30;
 /// The most facts shown about one page.
 const FACTS: usize = 12;
 
@@ -54,7 +54,8 @@ pub(crate) fn propose(
         if pairs.is_empty() {
             continue;
         }
-        let same = ask(&pairs, asker);
+        let shown: Vec<_> = pairs.iter().map(|twins| &twins.shown).collect();
+        let same = ask(&shown, asker);
         let Some(same) = dream.note(asker, (space.name(), None), same)? else {
             continue;
         };
@@ -73,7 +74,8 @@ pub(crate) fn propose(
     Ok(())
 }
 
-fn ask(pairs: &[Twins], asker: &mut Asker<'_>) -> Result<BTreeSet<usize>> {
+/// The numbers of the pairs that a model takes for one.
+pub(crate) fn ask(pairs: &[&Value], asker: &mut Asker<'_>) -> Result<BTreeSet<usize>> {
     #[derive(Deserialize)]
     struct Answer {
         pairs: Vec<Judged>,
@@ -97,7 +99,7 @@ fn ask(pairs: &[Twins], asker: &mut Asker<'_>) -> Result<BTreeSet<usize>> {
             },
         }}},
     });
-    let pair = |(n, twins): (usize, &Twins)| json!({"pair": n, "pages": twins.shown});
+    let pair = |(n, pages): (usize, &&Value)| json!({"pair": n, "pages": pages});
     let shown: Vec<_> = pairs.iter().enumerate().map(pair).collect();
     let answer = asker.ask(&Ask {
         name: "twins",
@@ -182,7 +184,7 @@ fn show(page: &Page, said: &Said, clearance: Level) -> Option<Value> {
 
 /// Whether two pages may be one: they are of the same kind, and one name is
 /// part of the other or a slip of the pen away.
-fn alike(one: &Page, other: &Page) -> bool {
+pub(crate) fn alike(one: &Page, other: &Page) -> bool {
     let kind = one.field("type").and_then(|t| PageType::parse(&t));
     let fits = matches!(
         kind,
