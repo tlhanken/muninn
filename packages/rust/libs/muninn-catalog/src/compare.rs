@@ -85,12 +85,14 @@ pub(crate) fn ask(asker: &mut Asker<'_>, pairs: &[Pair]) -> Result<Vec<Verdict>>
     for part in groups.iter().flat_map(|group| group.chunks(MOST)) {
         let pair = |(n, p): (usize, &&Pair)| json!({"pair": n, "known": p.old.1, "new": p.new.1});
         let text: Vec<_> = part.iter().enumerate().map(pair).collect();
-        let answer = asker.ask(&Ask {
+        let ids = part.iter().flat_map(|p| [p.old.0.clone(), p.new.0.clone()]);
+        let ask = Ask {
             name: "comparison",
             task: TASK,
             text: &json!({"pairs": text}).to_string(),
             schema: &schema,
-        })?;
+        };
+        let answer = asker.ask(&ask, ids.collect())?;
         let answer = Answer::deserialize(answer)
             .map_err(|error| Error::Refused("ModelAnswer", error.to_string()))?;
         for judged in answer.pairs {

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use muninn_disk::git;
+use muninn_disk::{git, kept};
 use muninn_format::Labels;
 use muninn_store::{Error, Locked, Result, Space};
 use muninn_transcript::Timestamp;
@@ -27,9 +27,12 @@ pub fn confirm(home: &Locked<'_>, ids: &[String], by: &str, now: Timestamp) -> R
 /// being filed again. Confirming it brings it back. Returns how many there
 /// were.
 pub fn forget(home: &Locked<'_>, ids: &[String], by: &str, now: Timestamp) -> Result<usize> {
-    relabel(home, ids, by, now, FORGET, |labels| {
+    let count = relabel(home, ids, by, now, FORGET, |labels| {
         labels.flag = Some(Flag::Suppressed);
-    })
+    })?;
+    // They may repeat what should be forgotten.
+    kept::drop_all(home.root())?;
+    Ok(count)
 }
 
 /// Pins facts, so that every conversation starts with them, or takes them off

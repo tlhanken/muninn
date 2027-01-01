@@ -9,6 +9,7 @@
 
 mod backup;
 mod check;
+mod clean;
 mod home;
 mod import;
 mod purge;
@@ -23,7 +24,7 @@ pub use home::{Home, Locked, Person};
 pub use import::{Imported, import};
 pub use muninn_disk::secret::scrub;
 pub use muninn_disk::{Error, Result};
-pub use purge::{Purged, purge};
+pub use purge::{Purged, purge, purged_since};
 pub use recall::{Recalled, append, log_recall, log_shown};
 pub use save::{EPISODE_GAP, NewEntry, Saved, confirm, end, save, save_claimed, settle};
 pub use session::{Said, Standing, Visit, one_line, standing};

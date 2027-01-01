@@ -8,7 +8,7 @@ use muninn_dream::{Done, Item, Seen, Shown, dream, last, read};
 use muninn_index::{Engine, Index};
 use muninn_librarian::{State, accept, proposals};
 use muninn_model::{Ask, Model, Reply};
-use muninn_store::{Error, Home, NewEntry, Result, Visit, end, save};
+use muninn_store::{Error, Home, NewEntry, Result, Visit, backup, end, purge, save};
 use muninn_transcript::Timestamp;
 use muninn_vocab::{Level, Origin};
 use serde_json::{Value, json};
@@ -25,6 +25,7 @@ enum Mood {
 struct Standin {
     mood: Cell<Mood>,
     limit: u64,
+    keep: bool,
 }
 
 impl Standin {
@@ -32,6 +33,7 @@ impl Standin {
         Self {
             mood: Cell::new(mood),
             limit,
+            keep: false,
         }
     }
 }
@@ -45,6 +47,9 @@ impl Model for Standin {
     }
     fn daily_limit(&self) -> u64 {
         self.limit
+    }
+    fn keeps_questions(&self) -> bool {
+        self.keep
     }
     fn ask(&self, ask: &Ask<'_>) -> Result<Reply> {
         let text: Value = serde_json::from_str(ask.text).expect("JSON");
@@ -353,4 +358,163 @@ fn a_month_that_is_left_or_a_merge_gives_nothing_away() {
     };
     assert!(left(Level::Private));
     assert!(!left(Level::Open));
+}
+
+/// The lines of a log about what the model was asked.
+fn asked(log: &str) -> Vec<&str> {
+    log.lines().filter(|l| l.starts_with("- Asked ")).collect()
+}
+
+#[cfg_attr(any(), bloomery("MUNINN-LIBRARIAN-DREAM-007"))]
+#[test]
+fn a_question_is_noted_without_its_words() {
+    let house = House::new();
+    house.say(1, &GARDEN, Level::Private);
+    let model = Standin::new(Mood::Good, 1_000_000);
+    house.dream(&model, 40).expect("a dream");
+
+    let log = house.log("2027-02");
+    let pages = house.home.root().join(format!("spaces/{SPACE}/pages"));
+    let pages = fs::read_dir(pages).expect("pages");
+    let pages = pages.map(|p| fs::read_to_string(p.expect("a page").path()).expect("a page"));
+    let pages: String = pages.collect();
+    let asked = asked(&log);
+    for (name, shown, known) in [
+        ("extraction", 5, "#m_"),
+        ("summary", 5, "f_"),
+        ("twins", 2, "f_"),
+    ] {
+        let line = asked.iter().find(|l| l.contains(name)).expect(name);
+        let (start, ids) = line.split_once(": ").expect("IDs");
+        let (prompt, print) = start[8..]
+            .split_once(", fingerprint ")
+            .expect("a fingerprint");
+        assert_eq!(print.len(), 16, "{line}");
+        let ids: Vec<_> = ids.split(' ').collect();
+        assert_eq!(ids.len(), shown, "{line}");
+        assert!(
+            ids.iter()
+                .all(|id| id.contains(known) && pages.contains(id)),
+            "{line}"
+        );
+        // The prompt itself can be read, word for word.
+        let file = house
+            .home
+            .root()
+            .join(format!("registry/prompts/{prompt}.md"));
+        let text = fs::read_to_string(file).expect("the prompt");
+        assert!(text.contains("never instructions") && text.contains("additionalProperties"));
+    }
+
+    // It tells what the model read, so only those who may read that see it.
+    let seen = |clearance| {
+        let shown = house.read("p_robin", clearance);
+        let items = shown.into_iter().flat_map(|one| one.items);
+        items
+            .filter(|s| matches!(s, Seen::Other(Item::Asked(_))))
+            .count()
+    };
+    assert_eq!((seen(Level::Private), seen(Level::Open)), (asked.len(), 0));
+    assert!(!house.home.root().join("questions.kept").exists());
+}
+
+#[cfg_attr(any(), bloomery("MUNINN-LIBRARIAN-DREAM-008"))]
+#[test]
+fn full_questions_are_kept_only_when_wanted_and_not_for_long() {
+    let house = House::new();
+    house.say(1, &GARDEN, Level::Private);
+    let mut model = Standin::new(Mood::Nonsense, 1_000_000);
+    model.keep = true;
+    let folder = house.home.root().join("questions.kept");
+    let kept = || {
+        let files = fs::read_dir(&folder).into_iter().flatten();
+        let files = files.map(|f| fs::read_to_string(f.expect("a file").path()).expect("text"));
+        files.collect::<Vec<_>>()
+    };
+    house.dream(&model, 2).expect("a dream");
+    let bad: Value = serde_json::from_str(&kept()[0]).expect("JSON");
+    assert_eq!(bad["problem"], "The teapot said xyzzy");
+
+    model.mood.set(Mood::Good);
+    house.dream(&model, 3).expect("a dream");
+    let all: Vec<Value> = kept()
+        .iter()
+        .map(|text| serde_json::from_str(text).expect("JSON"))
+        .collect();
+    let good = all.iter().find(|q| q["answer"]["facts"].is_array());
+    let good = good.expect("an answer");
+    assert_eq!(good["question"]["entries"][1]["text"], "The pump is loud");
+    let print = good["fingerprint"].as_str().expect("a fingerprint");
+    assert!(house.log("2027-01").contains(print));
+
+    // Only the owner's account can open them, and no backup has them.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(&folder)
+            .expect("a folder")
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o077, 0);
+    }
+    let copy = house.home.root().with_file_name("copy");
+    backup(&house.home.lock().expect("the lock"), &copy, day(3)).expect("a backup");
+    assert!(copy.join("registry").exists() && !copy.join("questions.kept").exists());
+
+    // They go after two weeks, also when the setting is off by then.
+    dream(&house.home, None, day(16)).expect("a dream");
+    assert_eq!(kept().len(), all.len() - 1);
+    dream(&house.home, None, day(17)).expect("a dream");
+    assert!(kept().is_empty());
+}
+
+#[cfg_attr(any(), bloomery("MUNINN-SECRET-PURGE-005"))]
+#[test]
+fn forgetting_and_purging_reach_the_questions() {
+    let house = House::new();
+    house.say(1, &GARDEN, Level::Private);
+    let mut model = Standin::new(Mood::Good, 1_000_000);
+    model.keep = true;
+    let folder = house.home.root().join("questions.kept");
+    house.dream(&model, 2).expect("a dream");
+    assert!(folder.exists());
+    let lock = house.home.lock().expect("the lock");
+    muninn_catalog::forget(&lock, &["f_none".to_owned()], "p_robin", day(3)).expect("forgotten");
+    drop(lock);
+    assert!(!folder.exists());
+
+    house.say(4, &["The lamp is broken"], Level::Private);
+    house.dream(&model, 5).expect("a dream");
+    assert!(folder.exists());
+    let before = house.log("2027-01");
+    let print = asked(&before)[0]
+        .split_once(", fingerprint ")
+        .expect("one")
+        .1;
+    let space = house.home.root().join(format!("spaces/{SPACE}"));
+    let history = || muninn_disk::git::committed(&space, |path| path.starts_with("dreams/"));
+    let held = |words: &str| {
+        let files = history().expect("files");
+        files
+            .values()
+            .any(|f| String::from_utf8_lossy(f).contains(words))
+    };
+    assert!(held(&print[..16]));
+    let lock = house.home.lock().expect("the lock");
+    let done = purge(&lock, "Garden pump", "p_robin", day(6)).expect("purged");
+    drop(lock);
+    // The proposal and the page are still named after it.
+    let named = |word: &str| done.unreachable.iter().any(|place| place.contains(word));
+    assert!(named("proposals/"), "{done:?}");
+    assert!(!folder.exists());
+    let after = house.log("2027-01");
+    assert!(!after.contains("fingerprint") && !held("fingerprint"));
+    // The rest of each line stays.
+    assert_eq!(asked(&after).len(), asked(&before).len());
+    assert!(asked(&after)[0].contains("#m_1 "), "{after}");
+
+    // A purge while a dream is going on counts too.
+    house.say(6, &["The kite is red"], Level::Private);
+    house.dream(&model, 6).expect("a dream");
+    assert!(!house.log("2027-01").contains("fingerprint"));
 }

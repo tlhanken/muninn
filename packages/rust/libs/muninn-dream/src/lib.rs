@@ -10,7 +10,7 @@ mod read;
 
 use std::path::PathBuf;
 
-use muninn_disk::{file, git};
+use muninn_disk::{file, git, kept};
 use muninn_librarian::{Dream, InSpace};
 use muninn_model::Model;
 use muninn_store::{Error, Home, Locked, Result, settle};
@@ -46,6 +46,7 @@ pub fn dream(home: &Home, model: Option<&dyn Model>, now: Timestamp) -> Result<D
 fn work(home: &Home, model: Option<&dyn Model>, done: &mut Done, now: Timestamp) -> Result<()> {
     {
         let home = home.lock()?;
+        kept::drop_old(home.root(), now.unix())?;
         done.closed = settle(&home, now)?;
         done.put_away = muninn_skill::tidy(&home, now)?;
     }

@@ -25,6 +25,9 @@ pub struct Settings {
     pub input_usd: f64,
     /// The price of a million tokens written.
     pub output_usd: f64,
+    /// Whether full questions and answers are kept for two weeks.
+    #[serde(default)]
+    pub keep_questions: bool,
     /// More fields for every request, as the address understands them.
     #[serde(default)]
     pub extra: toml::Table,

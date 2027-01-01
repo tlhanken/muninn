@@ -120,6 +120,10 @@ fn told(seen: &Seen) -> String {
         Seen::Other(Item::LeftPairs(why)) => {
             format!("left the search for double pages for another dream: {why}")
         }
+        Seen::Other(Item::Asked(question)) => {
+            let (prompt, count) = (&question.prompt, question.shown.len());
+            format!("asked {prompt} about {count} messages or facts")
+        }
         Seen::Other(Item::Filed { .. } | Item::New(..) | Item::Proposed(_)) => String::new(),
     }
 }
@@ -190,6 +194,10 @@ fn item(seen: &Seen) -> Value {
         Seen::Other(Item::LeftPairs(why)) => {
             json!({"what": "left", "id": "double pages", "why": why})
         }
+        Seen::Other(Item::Asked(question)) => json!({
+            "what": "asked", "prompt": question.prompt, "fingerprint": question.fingerprint,
+            "shown": question.shown,
+        }),
         Seen::Other(Item::Filed { .. } | Item::New(..) | Item::Proposed(_)) => Value::Null,
     }
 }

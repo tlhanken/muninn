@@ -1,5 +1,7 @@
 //! The forms in which a secret can stand in a file.
 
+use std::path::Path;
+
 /// Puts the mark in place of every form in which the secret may be written.
 /// A header writes `"` and `\\` with a `\\` before them.
 pub fn replace(content: &[u8], secret: &str, mark: &str) -> Vec<u8> {
@@ -50,7 +52,7 @@ fn length(text: &[u8], secret: &[u8]) -> Option<usize> {
 }
 
 /// Whether a file links to a page whose name holds the secret.
-pub fn links(content: &[u8], secret: &str) -> bool {
+fn links(content: &[u8], secret: &str) -> bool {
     let text = String::from_utf8_lossy(content);
     let mut targets = text.split("[[").skip(1);
     targets.any(|rest| {
@@ -61,7 +63,7 @@ pub fn links(content: &[u8], secret: &str) -> bool {
 
 /// Whether a file's name holds the secret, also in the short form that names
 /// of pages have. A name is not changed, because other files point to it.
-pub fn names(path: &str, secret: &str) -> bool {
+fn names(path: &str, secret: &str) -> bool {
     let short = |text: &str| {
         let lower = text.to_lowercase();
         let words = lower.split(|c: char| !c.is_alphanumeric());
@@ -72,4 +74,46 @@ pub fn names(path: &str, secret: &str) -> bool {
     };
     let secret = short(secret);
     !secret.is_empty() && short(path).contains(&secret)
+}
+
+/// The places in a file that still hold the secret as the name of a page.
+pub fn still_named(folder: &Path, path: &str, content: &[u8], secret: &str) -> Vec<String> {
+    let file = folder.join(path);
+    let mut places = Vec::new();
+    if names(path, secret) {
+        places.push(format!("the name of {}", file.display()));
+    }
+    if links(content, secret) || proposes(path, content, secret) {
+        places.push(format!("a link in {}", file.display()));
+    }
+    places
+}
+
+/// Whether a proposal is about a page whose name holds the secret.
+fn proposes(path: &str, content: &[u8], secret: &str) -> bool {
+    let text = String::from_utf8_lossy(content);
+    let pages = text.lines().filter_map(|line| {
+        let page = line.strip_prefix("keep: ");
+        page.or_else(|| line.strip_prefix("merge: "))
+    });
+    path.starts_with("proposals/") && pages.into_iter().any(|page| names(page, secret))
+}
+
+/// The log of dreams without the fingerprints of questions. One could be used
+/// to guess what was purged, and nobody can tell which question held it.
+pub fn without_fingerprints(path: &str, content: &[u8]) -> Option<Vec<u8>> {
+    const WORD: &str = ", fingerprint ";
+    if !path.starts_with("dreams/") {
+        return None;
+    }
+    let text = std::str::from_utf8(content).ok()?;
+    let line = |line: &str| match line.split_once(WORD) {
+        Some((start, rest)) if start.starts_with("- Asked ") => {
+            let rest = rest.trim_start_matches(|c: char| c.is_ascii_hexdigit());
+            format!("{start}{rest}")
+        }
+        _ => line.to_owned(),
+    };
+    let cleaned: String = text.split_inclusive('\n').map(line).collect();
+    (cleaned != text).then(|| cleaned.into_bytes())
 }

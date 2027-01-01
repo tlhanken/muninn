@@ -5,6 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use muninn_disk::file::{private, read, sync_folder, write};
+use muninn_disk::kept;
 use muninn_transcript::Timestamp;
 
 use crate::{Error, Home, Locked, Result, Space, save};
@@ -128,7 +129,9 @@ fn copy(from: &Path, to: &Path) -> Result<()> {
         let name = file.file_name();
         let text = name.to_string_lossy();
         // The index is made again from the files, and the lock is not data.
-        if text.starts_with("index.sqlite") || text == ".lock" || text == "index.qmd" {
+        // Kept questions could not be reached there when something is forgotten.
+        let skipped = [".lock", "index.qmd", kept::FOLDER].contains(&&*text);
+        if text.starts_with("index.sqlite") || skipped {
             continue;
         }
         let target = to.join(&name);

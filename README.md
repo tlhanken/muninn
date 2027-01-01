@@ -67,6 +67,10 @@ The model is named in `registry/model.toml` in the home. For a cloud model:
 to a model on your own computer. The key file holds just the key and has to be
 `chmod 600`. For another model, change this file.
 
+To find out why an answer was bad, add `keep_questions = true`. Full questions and answers
+are then kept for 14 days in `questions.kept` in the home, and hold what people said.
+Each prompt is in `registry/prompts`.
+
     muninn catalog
     muninn catalog --again ep_20261018_b5606cce
     muninn confirm f_1 --by p_robin

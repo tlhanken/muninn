@@ -10,6 +10,7 @@ mod correct;
 mod extract;
 mod keep;
 mod place;
+mod question;
 mod sentence;
 mod shelf;
 mod spending;
@@ -18,7 +19,7 @@ use std::collections::BTreeSet;
 use std::ops::AddAssign;
 use std::path::{Path, PathBuf};
 
-use muninn_disk::{file, git};
+use muninn_disk::{file, git, kept};
 use muninn_model::{Ask, Model};
 use muninn_store::{Error, Home, Locked, Person, Result, Space};
 use muninn_transcript::Timestamp;
@@ -27,6 +28,7 @@ pub use confirm::{confirm, forget, own_spaces, pin};
 pub use correct::correct;
 pub use extract::{numbers, plain};
 pub use keep::{Kept, LONGEST, keep, write_down};
+pub use question::Question;
 pub use spending::{dollars, spent};
 
 use extract::Batch;
@@ -69,6 +71,8 @@ pub struct Filed {
     pub refused: usize,
     /// What it took.
     pub used: Usage,
+    /// What a model was asked.
+    pub asked: Vec<Question>,
     /// Why it has to wait for another time: the name of the problem.
     pub left: Option<&'static str>,
 }
@@ -169,6 +173,7 @@ fn next(
     };
     let result = one(&mut asker, episode, &mut filed);
     filed.used = asker.used;
+    filed.asked = std::mem::take(&mut asker.asked);
     summary.cost += filed.used.cost;
     match &result {
         Ok(true) => {
@@ -224,6 +229,8 @@ pub struct Asker<'a> {
     now: Timestamp,
     /// What it took so far.
     pub used: Usage,
+    /// What was asked so far.
+    pub asked: Vec<Question>,
 }
 
 impl<'a> Asker<'a> {
@@ -234,14 +241,34 @@ impl<'a> Asker<'a> {
             model,
             now,
             used: Usage::default(),
+            asked: Vec::new(),
         }
     }
 
-    /// Asks one question. The home must not be locked.
-    pub fn ask(&mut self, ask: &Ask<'_>) -> Result<serde_json::Value> {
-        spending::allow(&self.home.lock()?, self.model, self.now)?;
+    /// Asks one question about the messages and facts with the IDs in
+    /// `shown`. The home must not be locked.
+    pub fn ask(&mut self, ask: &Ask<'_>, shown: Vec<String>) -> Result<serde_json::Value> {
+        let question = Question::new(ask, shown);
+        let written = {
+            let home = self.home.lock()?;
+            spending::allow(&home, self.model, self.now)?;
+            question::keep_prompt(&home, ask, &question.prompt)?;
+            let text = question.in_full(ask, self.model, None);
+            let keep = self.model.keeps_questions();
+            keep.then(|| kept::start(home.root(), ask.name, &text, self.now.unix()))
+                .transpose()?
+        };
         let reply = self.model.ask(ask)?;
-        spending::record(&self.home.lock()?, self.model, &reply, self.now)?;
+        {
+            let home = self.home.lock()?;
+            spending::record(&home, self.model, &reply, self.now)?;
+            // Gone when somebody forgot or purged something meanwhile.
+            if let Some(path) = written.filter(|path| path.exists()) {
+                let text = question.in_full(ask, self.model, Some(&reply));
+                file::write(&path, text.as_bytes())?;
+            }
+        }
+        self.asked.push(question);
         self.used += Usage {
             input: reply.input,
             output: reply.output,

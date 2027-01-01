@@ -15,7 +15,7 @@ mod twins;
 
 use std::collections::BTreeMap;
 
-use muninn_catalog::{Asker, Summary, Usage, catalog_all, is_passing};
+use muninn_catalog::{Asker, Question, Summary, Usage, catalog_all, is_passing};
 use muninn_model::Model;
 use muninn_store::{Error, Home, Result};
 use muninn_transcript::Timestamp;
@@ -40,6 +40,8 @@ pub struct Dream {
     pub left: Vec<Left>,
     /// What all of this but the filing took, for each space.
     pub used: BTreeMap<String, Usage>,
+    /// What was asked for all of this but the filing, for each space.
+    pub asked: BTreeMap<String, Vec<Question>>,
 }
 
 /// Something that could not be done this time.
@@ -83,6 +85,13 @@ impl Dream {
         let used = std::mem::take(&mut asker.used);
         if used != Usage::default() {
             *self.used.entry(space.to_owned()).or_default() += used;
+        }
+        let asked = std::mem::take(&mut asker.asked);
+        if !asked.is_empty() {
+            self.asked
+                .entry(space.to_owned())
+                .or_default()
+                .extend(asked);
         }
         match result {
             Ok(done) => Ok(Some(done)),

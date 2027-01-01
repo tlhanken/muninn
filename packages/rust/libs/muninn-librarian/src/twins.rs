@@ -36,6 +36,8 @@ struct Twins {
     keep: (String, String),
     merge: (String, String),
     shown: Value,
+    /// The facts in it.
+    facts: Vec<String>,
 }
 
 /// Writes a proposal for each pair that a model takes for one.
@@ -55,7 +57,8 @@ pub(crate) fn propose(
             continue;
         }
         let shown: Vec<_> = pairs.iter().map(|twins| &twins.shown).collect();
-        let same = ask(&shown, asker);
+        let facts = pairs.iter().flat_map(|twins| twins.facts.clone());
+        let same = ask(&shown, facts.collect(), asker);
         let Some(same) = dream.note(asker, (space.name(), None), same)? else {
             continue;
         };
@@ -75,7 +78,11 @@ pub(crate) fn propose(
 }
 
 /// The numbers of the pairs that a model takes for one.
-pub(crate) fn ask(pairs: &[&Value], asker: &mut Asker<'_>) -> Result<BTreeSet<usize>> {
+pub(crate) fn ask(
+    pairs: &[&Value],
+    facts: Vec<String>,
+    asker: &mut Asker<'_>,
+) -> Result<BTreeSet<usize>> {
     #[derive(Deserialize)]
     struct Answer {
         pairs: Vec<Judged>,
@@ -101,12 +108,13 @@ pub(crate) fn ask(pairs: &[&Value], asker: &mut Asker<'_>) -> Result<BTreeSet<us
     });
     let pair = |(n, pages): (usize, &&Value)| json!({"pair": n, "pages": pages});
     let shown: Vec<_> = pairs.iter().enumerate().map(pair).collect();
-    let answer = asker.ask(&Ask {
+    let ask = Ask {
         name: "twins",
         task: TASK,
         text: &json!({"pairs": shown}).to_string(),
         schema: &schema,
-    })?;
+    };
+    let answer = asker.ask(&ask, facts)?;
     let answer = Answer::deserialize(answer)
         .map_err(|error| Error::Refused("ModelAnswer", error.to_string()))?;
     let same = answer.pairs.into_iter().filter(|j| j.verdict == "same");
@@ -128,9 +136,10 @@ fn find(space: &Space, clearance: Level) -> Result<Vec<Twins>> {
             // The name of a page is as private as the least private thing
             // that is known about it.
             let shown = [one, other].map(|(_, page)| show(page, &said, clearance));
-            let [Some(first), Some(second)] = shown else {
+            let [Some((first, mut ids)), Some((second, more))] = shown else {
                 continue;
             };
+            ids.extend(more);
             // The page of someone who takes part stays, or else the fuller one.
             let rank = |page: &Page| (registered(page), facts(page).len());
             let (keep, merge) = if rank(&one.1) >= rank(&other.1) {
@@ -144,6 +153,7 @@ fn find(space: &Space, clearance: Level) -> Result<Vec<Twins>> {
                 keep: name(keep),
                 merge: name(merge),
                 shown: json!([first, second]),
+                facts: ids,
             });
             if found.len() == MOST {
                 return Ok(found);
@@ -168,18 +178,19 @@ pub(crate) fn registered(page: &Page) -> bool {
     id.starts_with("p_") || id.starts_with("a_")
 }
 
-/// What a model may read about a page, or `None` when that is nothing.
-fn show(page: &Page, said: &Said, clearance: Level) -> Option<Value> {
+/// What a model may read about a page with the IDs of the facts, or `None`
+/// when that is nothing.
+fn show(page: &Page, said: &Said, clearance: Level) -> Option<(Value, Vec<String>)> {
     let facts = facts(page).into_iter().filter(|f| !forgotten(f));
     let facts = facts.filter(|f| {
         let group = said.group(f);
         group.is_some_and(|g| g.trust == Trust::Trusted && g.level <= clearance)
     });
-    let facts: Vec<_> = facts
-        .map(|f| f.statement().to_owned())
+    let (facts, ids): (Vec<_>, Vec<_>) = facts
+        .map(|f| (f.statement().to_owned(), f.id().to_owned()))
         .take(FACTS)
-        .collect();
-    (!facts.is_empty()).then(|| json!({"name": title(page), "facts": facts}))
+        .unzip();
+    (!facts.is_empty()).then(|| (json!({"name": title(page), "facts": facts}), ids))
 }
 
 /// Whether two pages may be one: they are of the same kind, and one name is

@@ -133,6 +133,10 @@ impl Model for Cloud {
         millionths(self.settings.daily_limit_usd * 1e6)
     }
 
+    fn keeps_questions(&self) -> bool {
+        self.settings.keep_questions
+    }
+
     fn ask(&self, ask: &Ask<'_>) -> Result<Reply> {
         let body = self.body(ask)?.to_string();
         let mut tries = 1;

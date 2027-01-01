@@ -8,14 +8,14 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-use muninn_disk::file::{read_bytes, write};
-use muninn_disk::{forms, git};
-use muninn_transcript::{Entry, Timestamp, Transcript};
+use muninn_disk::file::{read, read_bytes, write};
+use muninn_disk::forms::{still_named, without_fingerprints};
+use muninn_disk::{git, kept};
+use muninn_transcript::Timestamp;
 
 use crate::backup::{self, Drill};
-use crate::{Error, Locked, Result};
-
-const MARK: &str = "[purged]";
+use crate::clean::clean;
+use crate::{Error, Locked, Result, Space};
 
 /// What a purge did, and what it could not reach.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -36,40 +36,11 @@ pub fn purge(home: &Locked<'_>, secret: &str, by: &str, now: Timestamp) -> Resul
         return Err(Error::Refused("TooShort", message.to_owned()));
     }
     home.require_known(&[by.to_owned()].into())?;
+    // They hold what people said, and nothing depends on them.
+    kept::drop_all(home.root())?;
     let mut purged = Purged::default();
     for folder in home.repositories()? {
-        let found = purge_files(&folder, &folder, secret)?;
-        // Older versions can hold it when the current files do not, so every
-        // history is rewritten.
-        let hidden = Cell::new(false);
-        let named = RefCell::new(BTreeSet::new());
-        git::rewrite(&folder, |path, bytes| {
-            let cleaned = clean(path, bytes, secret);
-            if forms::names(path, secret) {
-                let name = folder.join(path);
-                named
-                    .borrow_mut()
-                    .insert(format!("the name of {}", name.display()));
-            }
-            if forms::links(cleaned.as_deref().unwrap_or(bytes), secret) {
-                let file = folder.join(path);
-                named
-                    .borrow_mut()
-                    .insert(format!("a link in {}", file.display()));
-            }
-            hidden.set(hidden.get() || cleaned.is_some());
-            cleaned
-        })?;
-        if found > 0 || hidden.get() {
-            leave_note(&folder, found, by, now)?;
-            if git::has_remote(&folder)? {
-                purged
-                    .unreachable
-                    .push(format!("remote of {}", folder.display()));
-            }
-        }
-        purged.unreachable.extend(named.into_inner());
-        purged.files += found;
+        purge_folder(&folder, secret, by, now, &mut purged)?;
     }
     for target in backup::backups(home)? {
         match backup::backup(home, Path::new(&target), now) {
@@ -78,6 +49,53 @@ pub fn purge(home: &Locked<'_>, secret: &str, by: &str, now: Timestamp) -> Resul
         }
     }
     Ok(purged)
+}
+
+/// Purges one repository: its files and its history.
+fn purge_folder(
+    folder: &Path,
+    secret: &str,
+    by: &str,
+    now: Timestamp,
+    purged: &mut Purged,
+) -> Result<()> {
+    let found = change_files(folder, folder, |path, bytes| clean(path, bytes, secret))?;
+    // Older versions can hold it when the current files do not, so every
+    // history is rewritten.
+    let hidden = Cell::new(false);
+    let named = RefCell::new(BTreeSet::new());
+    git::rewrite(folder, |path, bytes| {
+        let cleaned = clean(path, bytes, secret);
+        let kept = cleaned.as_deref().unwrap_or(bytes);
+        named
+            .borrow_mut()
+            .extend(still_named(folder, path, kept, secret));
+        hidden.set(hidden.get() || cleaned.is_some());
+        cleaned
+    })?;
+    if found > 0 || hidden.get() {
+        change_files(folder, folder, without_fingerprints)?;
+        git::rewrite(folder, without_fingerprints)?;
+        leave_note(folder, found, by, now)?;
+        if git::has_remote(folder)? {
+            let remote = format!("remote of {}", folder.display());
+            purged.unreachable.push(remote);
+        }
+    }
+    purged.unreachable.extend(named.into_inner());
+    purged.files += found;
+    Ok(())
+}
+
+/// Whether the files of a space were purged at this time or later.
+pub fn purged_since(space: &Space, time: Timestamp) -> Result<bool> {
+    let path = space.path().join("purges.md");
+    if !path.exists() {
+        return Ok(false);
+    }
+    let notes = read(&path)?;
+    let at = |line: &str| Timestamp::parse(line.strip_prefix("- ")?.split(' ').next()?);
+    Ok(notes.lines().filter_map(at).any(|at| at >= time))
 }
 
 /// Says who purged and when, without the secret.
@@ -94,7 +112,12 @@ fn leave_note(folder: &Path, found: usize, by: &str, now: Timestamp) -> Result<(
     git::commit(folder, &message, now.unix()).map(drop)
 }
 
-fn purge_files(root: &Path, folder: &Path, secret: &str) -> Result<usize> {
+/// Changes files that are there now. Returns how many.
+fn change_files(
+    root: &Path,
+    folder: &Path,
+    change: impl Fn(&str, &[u8]) -> Option<Vec<u8>> + Copy,
+) -> Result<usize> {
     let mut found = 0;
     for file in fs::read_dir(folder).map_err(Error::io(folder))? {
         let file = file.map_err(Error::io(folder))?;
@@ -104,38 +127,14 @@ fn purge_files(root: &Path, folder: &Path, secret: &str) -> Result<usize> {
             continue;
         }
         if kind.is_dir() {
-            found += purge_files(root, &path, secret)?;
+            found += change_files(root, &path, change)?;
         } else if kind.is_file() {
             let name = path.strip_prefix(root).unwrap_or(&path).to_string_lossy();
-            if let Some(bytes) = clean(&name, &read_bytes(&path)?, secret) {
+            if let Some(bytes) = change(&name, &read_bytes(&path)?) {
                 write(&path, &bytes)?;
                 found += 1;
             }
         }
     }
     Ok(found)
-}
-
-/// The content without the secret, or `None` when it was not there.
-fn clean(path: &str, bytes: &[u8], secret: &str) -> Option<Vec<u8>> {
-    let mut content = bytes.to_vec();
-    if path.ends_with("transcript.md")
-        && let Ok(text) = std::str::from_utf8(bytes)
-        && let Ok(transcript) = Transcript::parse(text)
-    {
-        // The words are searched as they were said, so a secret that spans
-        // lines is found too, and the fingerprint is made again. A
-        // fingerprint of the old words could be used to guess the secret.
-        let change = |entry: &Entry| {
-            let text = forms::replace(entry.text.as_bytes(), secret, MARK);
-            let text = String::from_utf8_lossy(&text).into_owned();
-            (text != entry.text).then(|| Entry {
-                text,
-                ..entry.clone()
-            })
-        };
-        content = transcript.rewrite(change).into_bytes();
-    }
-    let content = forms::replace(&content, secret, MARK);
-    (content != bytes).then_some(content)
 }

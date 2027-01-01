@@ -84,11 +84,12 @@ fn the_settings_decide_what_is_sent() {
     let folder = TempDir::new().expect("a folder");
     let usage = json!({"prompt_tokens": 1000, "completion_tokens": 10, "cost": 0.000_123_4});
     let (address, work) = provider(vec![(200, said("{\"a\": 1}", usage))]);
-    let more = "clearance = \"private\"\n[extra.provider]\nzdr = true\n";
+    let more = "clearance = \"private\"\nkeep_questions = true\n[extra.provider]\nzdr = true\n";
     let path = write(folder.path(), &address, more);
     let model = Cloud::new(Settings::read(&path).expect("settings")).expect("a model");
     assert_eq!(model.clearance(), Level::Private);
     assert_eq!(model.daily_limit(), 500_000);
+    assert!(model.keeps_questions());
     let reply = ask(&path).expect("a reply");
     assert_eq!(reply.answer, Ok(json!({"a": 1})));
     assert_eq!((reply.input, reply.output, reply.cost), (1000, 10, 124));

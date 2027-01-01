@@ -42,3 +42,17 @@ title = "One thing left does not stop the rest"
 manual = false
 design = "design/dream.md"
 ears = { type = "unwanted_behavior", trigger = "the daily limit is reached or an answer makes no sense", system = "dream", action = "note what is left and go on with what needs no answer" }
+
+[[requirements]]
+id = "MUNINN-LIBRARIAN-DREAM-007"
+title = "Every question is noted"
+manual = false
+design = "design/log.md"
+ears = { type = "event", trigger = "a dream asks a model", system = "dream log", action = "name the version of the prompt and the IDs of what was shown, with a fingerprint of the question and without anyone's words" }
+
+[[requirements]]
+id = "MUNINN-LIBRARIAN-DREAM-008"
+title = "Full questions only on request"
+manual = false
+design = "design/log.md"
+ears = { type = "optional", feature = "the owner asks for it in the settings of the model", system = "muninn", action = "keep full questions and answers for two weeks in a folder that only the owner's account can open, and leave them out of backups" }

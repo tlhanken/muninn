@@ -4,11 +4,11 @@ use std::collections::BTreeMap;
 use std::fmt::{self, Display, Formatter};
 use std::fs;
 
-use muninn_catalog::{Filed, Usage, dollars};
+use muninn_catalog::{Filed, Question, Usage, dollars};
 use muninn_disk::{file, git};
 use muninn_format::Folder;
 use muninn_model::Model;
-use muninn_store::{Error, Locked, Result, Space};
+use muninn_store::{Error, Locked, Result, Space, purged_since};
 use muninn_transcript::Timestamp;
 use muninn_vocab::Level;
 
@@ -65,6 +65,8 @@ pub enum Item {
     LeftPeriod(String, String),
     /// The search for double pages has to wait, and why.
     LeftPairs(String),
+    /// The model was asked something.
+    Asked(Question),
 }
 
 impl Display for Item {
@@ -85,6 +87,13 @@ impl Display for Item {
             Self::Left(episode, why) => write!(f, "- Left {episode}: {why}"),
             Self::LeftPeriod(period, why) => write!(f, "- Left month or year {period}: {why}"),
             Self::LeftPairs(why) => write!(f, "- Left double pages: {why}"),
+            Self::Asked(question) => {
+                write!(f, "- Asked {}", question.prompt)?;
+                if let Some(fingerprint) = &question.fingerprint {
+                    write!(f, ", fingerprint {fingerprint}")?;
+                }
+                write!(f, ": {}", question.shown.join(" "))
+            }
         }
     }
 }
@@ -101,6 +110,16 @@ impl Item {
             let (what, why) = text.split_once(": ")?;
             Some((what.to_owned(), why.to_owned()))
         };
+        if let Some((asked, shown)) = after("Asked ").and_then(pair) {
+            let (prompt, fingerprint) = asked
+                .split_once(", fingerprint ")
+                .map_or((&*asked, None), |(prompt, print)| (prompt, Some(print)));
+            return Some(Self::Asked(Question {
+                prompt: prompt.to_owned(),
+                fingerprint: fingerprint.map(str::to_owned),
+                shown: shown.split_whitespace().map(str::to_owned).collect(),
+            }));
+        }
         if let Some((episode, counts)) = after("Filed ").and_then(pair) {
             let (known, refused) = counts.split_once(" known already, ")?;
             return Some(Self::Filed {
@@ -197,7 +216,15 @@ pub(crate) fn write(
     now: Timestamp,
 ) -> Result<()> {
     for space in home.spaces()? {
-        let (items, used) = items(&space, done);
+        let (mut items, used) = items(&space, done);
+        if purged_since(&space, now)? {
+            // The model may have been shown what is gone by now.
+            for item in &mut items {
+                if let Item::Asked(question) = item {
+                    question.fingerprint = None;
+                }
+            }
+        }
         if items.is_empty() && used == Usage::default() {
             continue;
         }
@@ -265,6 +292,12 @@ fn items(space: &Space, done: &Done) -> (Vec<Item>, Usage) {
     }
     let away = done.put_away.iter().filter(here);
     items.extend(away.map(|(_, name)| Item::PutAway(name.clone())));
+    if let Some(dream) = &done.asked {
+        let filed = dream.filed.each.iter().filter(|f| f.space == space.name());
+        let other = dream.asked.get(space.name()).into_iter().flatten();
+        let asked = filed.flat_map(|f| &f.asked).chain(other);
+        items.extend(asked.cloned().map(Item::Asked));
+    }
     (items, used)
 }
 

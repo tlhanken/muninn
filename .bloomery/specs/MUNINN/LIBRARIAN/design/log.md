@@ -11,3 +11,11 @@ The log holds IDs and the names of files, never what somebody said, and never th
 - When the last dream began and how it ended shows to everyone.
 
 It is a command for people. Agents have no tool for it. Times are in UTC.
+
+## Questions to the model
+
+Each question has a line: the version of its prompt, a fingerprint, and the IDs of the messages and facts that the model was shown. Like the model and its cost, it shows only to those who may read all of that.
+
+Every version of a prompt is kept once in `registry/prompts`, in plain text. With the prompt and the facts behind the IDs the question can be put together again, as long as they still exist, and the fingerprint tells whether it is the same one. No command does this yet. The names of pages and labels may have changed since, and then the fingerprint differs.
+
+`keep_questions = true` in `registry/model.toml` keeps each question and its answer in full, in `questions.kept` in the home. That is for finding out why an answer was bad. It is off by default, because the files repeat what people said. They belong to no space, so no search, agent or history has them, and no backup either. A dream or the next question deletes them after 14 days, and forgetting or purging anything deletes all of them at once.

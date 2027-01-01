@@ -85,7 +85,7 @@ pub fn same(asker: &mut Asker<'_>, pairs: &[[Side; 2]]) -> Result<Vec<bool>> {
             .iter()
             .map(|[a, b]| json!([page(a), page(b)]))
             .collect();
-        let same = twins::ask(&shown.iter().collect::<Vec<_>>(), asker)?;
+        let same = twins::ask(&shown.iter().collect::<Vec<_>>(), Vec::new(), asker)?;
         answers.extend((0..part.len()).map(|n| same.contains(&n)));
     }
     Ok(answers)

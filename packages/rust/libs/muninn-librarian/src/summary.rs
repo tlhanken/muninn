@@ -265,12 +265,14 @@ pub(crate) fn ask(
             })
         };
         let shown: Vec<_> = part.iter().enumerate().map(fact).collect();
-        let answer = asker.ask(&Ask {
+        let ids = part.iter().map(|s| s.fact.id().to_owned());
+        let ask = Ask {
             name: "summary",
             task: TASK,
             text: &json!({"period": period, "facts": shown}).to_string(),
             schema: &schema,
-        })?;
+        };
+        let answer = asker.ask(&ask, ids.collect())?;
         let answer = Answer::deserialize(answer)
             .map_err(|error| Error::Refused("ModelAnswer", error.to_string()))?;
         let checked = answer.lines.iter().filter_map(|l| check(l, part, period));

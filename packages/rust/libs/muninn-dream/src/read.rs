@@ -222,7 +222,7 @@ impl<'a> Eyes<'a> {
                     let skill = self.shelf.find(name);
                     skill.is_ok_and(|skill| skill.space.name() == space.name())
                 }
-                Item::LeftPeriod(..) | Item::LeftPairs(_) => everything,
+                Item::LeftPeriod(..) | Item::LeftPairs(_) | Item::Asked(_) => everything,
             };
             may.then_some(Seen::Other(item))
         };

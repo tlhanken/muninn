@@ -50,6 +50,11 @@ pub trait Model {
     /// What may be spent in one day, in millionths of a dollar.
     fn daily_limit(&self) -> u64;
 
+    /// Whether the owner wants to keep full questions and answers for a while.
+    fn keeps_questions(&self) -> bool {
+        false
+    }
+
     /// Asks one question. An error means that there was no answer to pay for.
     fn ask(&self, ask: &Ask<'_>) -> Result<Reply>;
 }

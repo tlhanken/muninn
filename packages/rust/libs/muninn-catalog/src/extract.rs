@@ -155,12 +155,15 @@ impl<'a> Batch<'a> {
         let entries: Vec<_> = self.entries.iter().map(entry).collect();
         let present: Vec<_> = present.iter().map(|p| &p.name).collect();
         let text = json!({"present": present, "entries": entries}).to_string();
-        asker.ask(&Ask {
+        let shown = self.entries.iter();
+        let shown = shown.map(|e| format!("{}#m_{}", self.episode, e.number));
+        let ask = Ask {
             name: "extraction",
             task: TASK,
             text: &text,
             schema: &extraction_schema(),
-        })
+        };
+        asker.ask(&ask, shown.collect())
     }
 
     /// Checks every item of an answer by itself.
