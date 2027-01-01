@@ -30,7 +30,7 @@ fn describe_recommended(recommended: &Recommended) -> Value {
     value
 }
 
-fn describe_fact(fact: &FactHit) -> Value {
+pub(crate) fn describe_fact(fact: &FactHit) -> Value {
     json!({
         "id": fact.id,
         "file": fact.path,

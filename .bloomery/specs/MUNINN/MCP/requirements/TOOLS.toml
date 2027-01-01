@@ -63,3 +63,10 @@ title = "Standing facts for the first prompt"
 manual = false
 design = "design/tools.md"
 ears = { type = "event", trigger = "a program asks for the standing facts or keeps one", system = "agent server", action = "answer with IDs that recall can leave out, say when a kept fact waits for a person, and record what was shown" }
+
+[[requirements]]
+id = "MUNINN-MCP-TOOLS-010"
+title = "An agent can ask about the past"
+manual = false
+design = "design/tools.md"
+ears = { type = "event", trigger = "an agent asks how something changed or what was true at a time", system = "agent server", action = "answer with the facts and their dates, say which are not sure, and record what was shown" }

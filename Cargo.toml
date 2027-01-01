@@ -7,6 +7,7 @@ members = [
   "packages/rust/libs/muninn-disk",
   "packages/rust/libs/muninn-eval",
   "packages/rust/libs/muninn-format",
+  "packages/rust/libs/muninn-history",
   "packages/rust/libs/muninn-index",
   "packages/rust/libs/muninn-librarian",
   "packages/rust/libs/muninn-meaning",
@@ -40,6 +41,7 @@ muninn-catalog = { default-features = false, path = "packages/rust/libs/muninn-c
 muninn-disk = { default-features = false, path = "packages/rust/libs/muninn-disk" }
 muninn-eval = { default-features = false, path = "packages/rust/libs/muninn-eval" }
 muninn-format = { default-features = false, path = "packages/rust/libs/muninn-format" }
+muninn-history = { default-features = false, path = "packages/rust/libs/muninn-history" }
 muninn-index = { default-features = false, path = "packages/rust/libs/muninn-index" }
 muninn-librarian = { default-features = false, path = "packages/rust/libs/muninn-librarian" }
 muninn-meaning = { default-features = false, path = "packages/rust/libs/muninn-meaning" }

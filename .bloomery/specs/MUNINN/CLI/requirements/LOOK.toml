@@ -21,3 +21,10 @@ title = "Facts can be followed"
 manual = false
 design = "design/look.md"
 ears = { type = "event", trigger = "a person asks for a fact", system = "muninn command", action = "name the messages it rests on" }
+
+[[requirements]]
+id = "MUNINN-CLI-LOOK-004"
+title = "The past by hand"
+manual = false
+design = "design/look.md"
+ears = { type = "event", trigger = "a person asks for a timeline", system = "muninn command", action = "print each fact with the time it was true, and refuse a date it cannot read" }

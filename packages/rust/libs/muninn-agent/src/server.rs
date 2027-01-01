@@ -249,6 +249,13 @@ impl Server {
                 };
                 self.keep(text("text")?, replaces)
             }
+            "timeline" => {
+                let on = match params.pointer("/arguments/on") {
+                    None | Some(Value::Null) => None,
+                    Some(_) => Some(text("on")?),
+                };
+                self.timeline(text("about")?, on)
+            }
             "note" => self.note(text("text")?),
             "remind" => self.remind(params)?,
             "finish_reminder" => {
@@ -313,6 +320,18 @@ impl Server {
         let mut answer = muninn_by_hand::offered_json(&found);
         answer["reminders"] = due.iter().map(muninn_by_hand::due_json).collect();
         Ok(answer)
+    }
+
+    fn timeline(&self, about: &str, on: Option<&str>) -> Result<Value, Error> {
+        let home = self.memory.home.lock()?;
+        let index = self.memory.index(&home)?;
+        let (told, facts) = muninn_by_hand::timeline(&index, &home, &self.visit, about, on)?;
+        let shown = Found {
+            facts,
+            ..Found::default()
+        };
+        log(&home, &self.visit, &shown, Mode::Search, now())?;
+        Ok(told.json)
     }
 
     fn standing(&self) -> Result<Value, Error> {

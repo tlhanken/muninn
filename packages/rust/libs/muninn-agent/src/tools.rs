@@ -111,6 +111,24 @@ fn memory_tools() -> Value {
             },
         },
         {
+            "name": "timeline",
+            "description": "How what is known about one person, place or thing changed, oldest \
+    first, with what is no longer true. With on, only what was true then. sure: false means that \
+    the dates are too rough to tell, so say so.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "about": {"type": "string", "description": "Its name."},
+                    "on": {
+                        "type": "string",
+                        "description": "A year, month or day, such as 2024, 2024-06 or 2024-06-30.",
+                    },
+                },
+                "required": ["about"],
+            },
+            "annotations": {"readOnlyHint": true},
+        },
+        {
             "name": "who_knows",
             "description": "Find out whom to ask about a topic, when the memory has no answer. It \
     names only people who said that they can be asked.",

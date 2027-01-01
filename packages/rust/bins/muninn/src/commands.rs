@@ -149,7 +149,9 @@ fn look(args: &Args, words: &[&str]) -> Found {
     let told = match words {
         ["people"] => muninn_by_hand::people(&args.home()?)?,
         ["spaces"] => muninn_by_hand::spaces(&args.home()?)?,
-        ["search" | "recall" | "show", _] | ["conversations" | "pages"] => read(args, words)?,
+        ["search" | "recall" | "show" | "timeline", _] | ["conversations" | "pages"] => {
+            read(args, words)?
+        }
         ["remind", _] | ["reminders"] | ["done", _] => remind(args, words)?,
         ["keep", _] | ["kept"] => keep(args, words)?,
         ["skills"] | ["skill", ..] => skill(args, words)?,
@@ -236,6 +238,10 @@ fn read(args: &Args, words: &[&str]) -> Outcome {
         ["search", question] => reader.search(question, args.limit()?, now())?,
         ["recall", question] => {
             reader.recall(question, args.limit()?, args.option("project"), now())?
+        }
+        ["timeline", about] => {
+            let on = args.option("on");
+            muninn_by_hand::timeline(&reader.index, &home, &visit, about, on)?.0
         }
         ["conversations"] => reader.conversations()?,
         ["pages"] => reader.pages()?,

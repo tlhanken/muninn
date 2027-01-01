@@ -1,6 +1,6 @@
 //! Finds facts, and what was said that they rest on.
 
-use muninn_format::{Folder, Labels, Page, RelationLine, Resolution};
+use muninn_format::{Folder, Labels, Statement};
 use muninn_qmd::file_name;
 use muninn_rank::terms;
 use muninn_store::{Home, Locked, Result, Visit};
@@ -8,7 +8,7 @@ use muninn_vocab::{Confidence, Flag, Level, Trust};
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter};
 
-use crate::access::{Table, access};
+use crate::access::{Access, Table, access};
 use crate::meaning::digest;
 use crate::{Index, Mode, sql};
 
@@ -219,47 +219,37 @@ pub(crate) fn rebuild(connection: &Connection, home: &Home) -> Result<()> {
         // A page that cannot be read must not stop the search.
         let Ok(pages) = space.pages() else { continue };
         let folder = Folder::new(pages.into_iter().map(|(n, p)| (format!("{n}.md"), p)));
-        for (file, page) in folder.pages() {
-            let place = Place {
-                path: format!("spaces/{}/pages/{file}", space.name()),
-                space: space.name(),
-                page,
-            };
-            for line in page.facts() {
-                if let Ok(fact) = line.value {
-                    let text = fact.statement();
-                    place.add(connection, line.line, fact.id(), text, None, fact.labels())?;
-                }
-            }
-            for line in page.relations() {
-                if let Ok(relation) = line.value {
-                    place.add_relation(connection, &folder, line.line, &relation)?;
-                }
-            }
+        for statement in folder.statements() {
+            add(connection, space.name(), &statement)?;
         }
     }
     Ok(())
 }
 
-struct Place<'a> {
-    path: String,
-    space: &'a str,
-    page: &'a Page,
+/// The entries that something rests on.
+struct Ground {
+    /// Their rows and places.
+    entries: Vec<(i64, String)>,
+    /// When the first of their conversations began.
+    at: i64,
+    /// The strictest level.
+    level: Level,
 }
 
-impl Place<'_> {
-    /// The entries a fact rests on, when the first of their conversations
-    /// began, and the strictest level.
-    fn evidence(&self, connection: &Connection, labels: &Labels) -> Result<(Vec<i64>, i64, Level)> {
-        let mut evidence: Vec<i64> = Vec::new();
-        let (mut at, mut level) = (0, labels.level());
+impl Ground {
+    fn find(connection: &Connection, space: &str, labels: &Labels) -> Result<Self> {
+        let mut ground = Self {
+            entries: Vec::new(),
+            at: 0,
+            level: labels.level(),
+        };
         for place in &labels.ev {
             let found = place.split_once("#m_").map(|(episode, number)| {
                 connection
                     .query_row(
                         "SELECT id, level, (SELECT min(at) FROM entry WHERE episode = ?1)
                          FROM entry WHERE episode = ?1 AND number = ?2 AND space = ?3",
-                        params![episode, number, self.space],
+                        params![episode, number, space],
                         |row| Ok((row.get(0)?, row.get::<_, u8>(1)?, row.get::<_, i64>(2)?)),
                     )
                     .optional()
@@ -270,104 +260,109 @@ impl Place<'_> {
             };
             // The model saw more of the conversation than the quote, so the
             // whole of it counts for someone who joined later.
-            at = if evidence.is_empty() {
+            ground.at = if ground.entries.is_empty() {
                 start
             } else {
-                start.min(at)
+                start.min(ground.at)
             };
-            level = level.max(Level::numbered(said, Level::KeepLocal));
-            evidence.push(entry);
+            let said = Level::numbered(said, Level::KeepLocal);
+            ground.level = ground.level.max(said);
+            ground.entries.push((entry, place.clone()));
         }
-        Ok((evidence, at, level))
+        Ok(ground)
     }
+}
 
-    /// Files a relation as a sentence, with the page that it points to.
-    fn add_relation(
+impl Index<'_> {
+    /// Where something was said that stands on a page, and how strict it is.
+    /// `None` when the condition from [`access`] does not allow it. This is for
+    /// what was replaced, which no search finds.
+    pub fn sources(
         &self,
-        connection: &Connection,
-        folder: &Folder,
-        line: usize,
-        relation: &RelationLine,
-    ) -> Result<()> {
-        let found = match folder.resolve(relation.target()) {
-            Resolution::Page(found) => folder.page(found),
-            _ => None,
-        };
-        let target = found.and_then(|page| page.field("title"));
-        let target = target.unwrap_or_else(|| relation.target().to_owned());
-        let verb = relation.note().unwrap_or(relation.relation());
-        let title = self.page.field("title").unwrap_or_default();
-        let text = format!("{title} {} {target}", verb.replace('_', " "));
-        let page = found.and_then(|page| page.field("id"));
-        let (id, labels) = (relation.id(), relation.labels());
-        self.add(connection, line, id, &text, page.as_deref(), labels)
-    }
-
-    fn add(
-        &self,
-        connection: &Connection,
-        line: usize,
-        id: &str,
-        text: &str,
-        target: Option<&str>,
+        access: &Access,
+        space: &str,
         labels: &Labels,
-    ) -> Result<()> {
-        if labels.flag == Some(Flag::Suppressed) {
-            return Ok(());
+    ) -> Result<Option<(Vec<String>, Level)>> {
+        let ground = Ground::find(&self.connection, space, labels)?;
+        if ground.entries.is_empty() {
+            return Ok(None);
         }
-        if let Some(by) = &labels.replaced_by {
-            for entry in &labels.ev {
-                let insert = "INSERT INTO replaced (entry, name, by) VALUES (?1, ?2, ?3)";
-                let values = params![entry, id, by];
-                connection.execute(insert, values).map_err(sql)?;
-            }
-            return Ok(());
-        }
-        let (evidence, at, level) = self.evidence(connection, labels)?;
-        if evidence.is_empty() {
-            return Ok(());
-        }
-        let title = self.page.field("title").unwrap_or_default();
-        let about = self.page.field("id").unwrap_or_default();
-        let mut names = vec![title.to_owned()];
-        names.extend(self.page.aliases());
-        let insert = "INSERT INTO fact
-            (path, space, line, name, about, title, text, since, until, conf, at, level, trust, digest,
-             doc, names, target, keep, confirmed)
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
-                    ?18, ?19)";
-        let values = params![
-            self.path,
-            self.space,
-            i64::try_from(line).unwrap_or(i64::MAX),
-            id,
-            about,
-            title,
-            text,
-            labels.since.map(|d| d.to_string()),
-            labels.until.map(|d| d.to_string()),
-            labels.conf as i64,
-            at,
-            level as i64,
-            labels.trust() as i64,
-            digest(&format!("{title}: {text}")),
-            file_name(&format!("{}:{id}", self.path)),
-            names.join("\n").to_lowercase(),
-            target,
-            labels.keep.map_or(0, |keep| 1 + keep as i64),
-            labels.seen.unwrap_or(labels.learned).to_string(),
+        let mut values = vec![
+            Value::Text(space.to_owned()),
+            Value::Integer(ground.level as i64),
+            Value::Integer(ground.at),
         ];
-        connection.execute(insert, values).map_err(sql)?;
-        let fact = connection.last_insert_rowid();
-        let words = format!("{title} {} {text}", self.page.aliases().join(" "));
-        let insert = "INSERT INTO fact_words (rowid, text) VALUES (?1, ?2)";
-        connection
-            .execute(insert, params![fact, words])
-            .map_err(sql)?;
-        for entry in evidence {
-            let insert = "INSERT INTO evidence (fact, entry) VALUES (?1, ?2)";
-            connection.execute(insert, [fact, entry]).map_err(sql)?;
-        }
-        Ok(())
+        values.extend(access.values.iter().cloned());
+        let query = format!(
+            "SELECT EXISTS (SELECT 1 FROM (SELECT ? AS space, ? AS level, ? AS at) AS entry
+             WHERE {})",
+            access.condition
+        );
+        let allowed = self
+            .connection
+            .query_row(&query, params_from_iter(values), |row| {
+                row.get::<_, bool>(0)
+            });
+        let places = ground.entries.into_iter().map(|(_, place)| place).collect();
+        Ok(allowed.map_err(sql)?.then_some((places, ground.level)))
     }
+}
+
+fn add(connection: &Connection, space: &str, statement: &Statement) -> Result<()> {
+    let (id, labels) = (&statement.id, &statement.labels);
+    if labels.flag == Some(Flag::Suppressed) {
+        return Ok(());
+    }
+    if let Some(by) = &labels.replaced_by {
+        for entry in &labels.ev {
+            let insert = "INSERT INTO replaced (entry, name, by) VALUES (?1, ?2, ?3)";
+            let values = params![entry, id, by];
+            connection.execute(insert, values).map_err(sql)?;
+        }
+        return Ok(());
+    }
+    let ground = Ground::find(connection, space, labels)?;
+    if ground.entries.is_empty() {
+        return Ok(());
+    }
+    let (title, text) = (&statement.names[0], &statement.text);
+    let path = format!("spaces/{space}/pages/{}", statement.page);
+    let insert = "INSERT INTO fact
+        (path, space, line, name, about, title, text, since, until, conf, at, level, trust, digest,
+         doc, names, target, keep, confirmed)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
+                ?18, ?19)";
+    let values = params![
+        path,
+        space,
+        i64::try_from(statement.line).unwrap_or(i64::MAX),
+        id,
+        statement.about,
+        title,
+        text,
+        labels.since.map(|d| d.to_string()),
+        labels.until.map(|d| d.to_string()),
+        labels.conf as i64,
+        ground.at,
+        ground.level as i64,
+        labels.trust() as i64,
+        digest(&format!("{title}: {text}")),
+        file_name(&format!("{path}:{id}")),
+        statement.names.join("\n").to_lowercase(),
+        statement.target,
+        labels.keep.map_or(0, |keep| 1 + keep as i64),
+        labels.seen.unwrap_or(labels.learned).to_string(),
+    ];
+    connection.execute(insert, values).map_err(sql)?;
+    let fact = connection.last_insert_rowid();
+    let words = format!("{title} {} {text}", statement.names[1..].join(" "));
+    let insert = "INSERT INTO fact_words (rowid, text) VALUES (?1, ?2)";
+    connection
+        .execute(insert, params![fact, words])
+        .map_err(sql)?;
+    for (entry, _) in ground.entries {
+        let insert = "INSERT INTO evidence (fact, entry) VALUES (?1, ?2)";
+        connection.execute(insert, [fact, entry]).map_err(sql)?;
+    }
+    Ok(())
 }

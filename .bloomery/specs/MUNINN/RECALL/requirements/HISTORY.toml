@@ -1,0 +1,30 @@
+schema_version = 1
+group = "HISTORY"
+
+[[requirements]]
+id = "MUNINN-RECALL-HISTORY-001"
+title = "How something changed"
+manual = false
+design = "design/history.md"
+ears = { type = "event", trigger = "someone asks how a page changed", system = "history", action = "tell what is and was true about it, oldest first, with what took the place of what" }
+
+[[requirements]]
+id = "MUNINN-RECALL-HISTORY-002"
+title = "What was true then"
+manual = false
+design = "design/history.md"
+ears = { type = "event", trigger = "someone asks about a year, month or day", system = "history", action = "tell what was true then, and mark what the dates are too rough to settle" }
+
+[[requirements]]
+id = "MUNINN-RECALL-HISTORY-003"
+title = "The past follows every rule"
+manual = false
+design = "design/history.md"
+ears = { type = "ubiquitous", system = "history", action = "tell only what a search could show these people and this model, and nothing whose replacement is hidden from them or forgotten" }
+
+[[requirements]]
+id = "MUNINN-RECALL-HISTORY-004"
+title = "A mistake was never true"
+manual = false
+design = "design/history.md"
+ears = { type = "event", trigger = "a person has corrected a fact", system = "history", action = "leave out the old words and count the new ones from the same time" }

@@ -106,11 +106,16 @@ programs that npm downloads may not start.
     muninn recall "when is piano" --people p_robin --clearance private
     muninn correct f_1 "Piano is on Wednesday" --by p_robin
     muninn forget f_1 --by p_robin
+    muninn timeline Robin --on 2024 --people p_robin --clearance private
 
 `recall` shows what an agent would be offered. `correct` keeps the old fact in History,
 and `forget` hides a fact but keeps its line. Every command prints one JSON document with
 `--json`, and exits with 0 when all is well, 1 when it found a problem and 2 when it could
 not run. `muninn COMMAND --help` explains one command.
+
+`timeline` tells how something changed, and with `--on` what was true in a year, month or day.
+
+To have `muninn night` run once a day, see [integrations/systemd](integrations/systemd/README.md).
 
 `muninn --help` lists the rest. To give an agent memory tools over the Model
 Context Protocol, start this from the agent's settings:

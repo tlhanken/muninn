@@ -36,6 +36,9 @@ they may read: open (as if left out), private or keep-local.
                                        See what an agent would be offered
   show ID --people ID,ID [--clearance LEVEL]
                                        One fact, message or conversation, or all about a page
+  timeline NAME --people ID,ID [--clearance LEVEL] [--on DATE]
+                                       How what is known about someone or something changed,
+                                       or only what was true in a year, month or day
   conversations --people ID,ID [--clearance LEVEL]
                                        List conversations, newest first
   pages --people ID,ID [--clearance LEVEL]

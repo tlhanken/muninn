@@ -87,6 +87,7 @@ fn current_clients_need_no_handshake() {
         "save_messages",
         "search",
         "standing_facts",
+        "timeline",
         "undo_skill",
         "who_knows",
         "write_skill",

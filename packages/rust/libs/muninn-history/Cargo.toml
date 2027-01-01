@@ -1,0 +1,20 @@
+[dependencies]
+muninn-format = { workspace = true }
+muninn-index = { workspace = true }
+muninn-store = { workspace = true }
+muninn-vocab = { workspace = true }
+
+[dev-dependencies]
+muninn-catalog = { workspace = true }
+muninn-transcript = { workspace = true }
+tempfile = { workspace = true }
+
+[lints]
+workspace = true
+
+[package]
+description = "What was true at some time, and how it changed"
+edition.workspace = true
+license.workspace = true
+name = "muninn-history"
+version.workspace = true

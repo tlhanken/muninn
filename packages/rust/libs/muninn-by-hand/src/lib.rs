@@ -10,6 +10,7 @@ mod librarian;
 mod look;
 mod remind;
 mod skills;
+mod timeline;
 mod told;
 
 pub use change::{confirm, correct, forget, remember};
@@ -20,4 +21,5 @@ pub use librarian::{decide, known_for, night, review, review_notes, who_knows};
 pub use look::{Reader, people, spaces};
 pub use remind::{due_json, finish, remind, reminders};
 pub use skills::{Skills, tidy};
+pub use timeline::timeline;
 pub use told::{Told, failed};

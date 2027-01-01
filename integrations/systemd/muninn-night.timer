@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Muninn's nightly tidying once a day
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=15min
+# After a night when the computer was off, run soon after it starts.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

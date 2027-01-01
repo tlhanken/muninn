@@ -1,0 +1,15 @@
+[Unit]
+Description=Muninn's nightly tidying
+
+[Service]
+Type=oneshot
+# Your home, if it is somewhere else. %h is your home folder.
+Environment=MUNINN_HOME=%h/muninn
+# The program, if it is somewhere else.
+ExecStart=%h/.local/bin/muninn night
+# 1 says that something was left for another night.
+SuccessExitStatus=1
+TimeoutStartSec=2h
+Nice=10
+NoNewPrivileges=true
+UMask=0077

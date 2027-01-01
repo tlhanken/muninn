@@ -19,7 +19,7 @@ const fn mark(trust: Trust) -> &'static str {
     }
 }
 
-fn fact(fact: &FactHit) -> String {
+pub(crate) fn fact(fact: &FactHit) -> String {
     let (path, line, id, trust) = (&fact.path, fact.line, &fact.id, mark(fact.trust));
     let place = format!("{path}:{line}  {id} {}{trust}\n", fact.confidence);
     format!("{place}    {}: {}\n", fact.about, fact.text)

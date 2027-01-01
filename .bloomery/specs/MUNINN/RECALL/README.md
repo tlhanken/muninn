@@ -19,3 +19,4 @@ description: |
 - [QMD](design/qmd.md)
 - [Recommend](design/recommend.md)
 - [Habit](design/habit.md)
+- [History](design/history.md)
