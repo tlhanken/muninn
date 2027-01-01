@@ -12,6 +12,7 @@ use muninn_librarian::{State, proposals_in};
 use muninn_skill::{Shelf, Side};
 use muninn_store::{Error, Home, Locked, Result, Space, Visit};
 use muninn_transcript::Timestamp;
+use muninn_vocab::Level;
 use rusqlite::params_from_iter;
 use rusqlite::types::Value;
 
@@ -94,8 +95,10 @@ pub fn read(
             if found == limit {
                 break;
             }
-            let everything = since == Timestamp::from_unix(0)
-                && (record.asked.as_ref()).is_none_or(|a| a.clearance <= visit.clearance);
+            // Nobody can tell what a dream read that does not name its model.
+            let asked = record.asked.as_ref();
+            let strictest = asked.map_or(Level::KeepLocal, |asked| asked.clearance);
+            let everything = since == Timestamp::from_unix(0) && strictest <= visit.clearance;
             if let Some(one) = eyes.look(&space, record, &proposals, everything) {
                 shown.push(one);
                 found += 1;
@@ -199,7 +202,9 @@ impl<'a> Eyes<'a> {
                     return Some(Seen::Fact(Box::new(fact.clone())));
                 }
                 Item::Proposed(id) => {
-                    let proposed = proposals.get(id)?;
+                    // That a page was merged says that there was another.
+                    let may = |p: &&Proposed| everything || p.state != State::Accepted;
+                    let proposed = proposals.get(id).filter(may)?;
                     return Some(Seen::Proposal(id.clone(), proposed.clone()));
                 }
                 Item::Filed {

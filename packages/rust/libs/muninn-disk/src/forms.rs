@@ -49,6 +49,16 @@ fn length(text: &[u8], secret: &[u8]) -> Option<usize> {
     (at > 0).then_some(at)
 }
 
+/// Whether a file links to a page whose name holds the secret.
+pub fn links(content: &[u8], secret: &str) -> bool {
+    let text = String::from_utf8_lossy(content);
+    let mut targets = text.split("[[").skip(1);
+    targets.any(|rest| {
+        let target = rest.split("]]").next();
+        target.is_some_and(|target| names(target, secret))
+    })
+}
+
 /// Whether a file's name holds the secret, also in the short form that names
 /// of pages have. A name is not changed, because other files point to it.
 pub fn names(path: &str, secret: &str) -> bool {

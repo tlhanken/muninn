@@ -6,6 +6,7 @@ use std::fs;
 
 use muninn_dream::{Done, Item, Seen, Shown, dream, last, read};
 use muninn_index::{Engine, Index};
+use muninn_librarian::{State, accept, proposals};
 use muninn_model::{Ask, Model, Reply};
 use muninn_store::{Error, Home, NewEntry, Result, Visit, end, save};
 use muninn_transcript::Timestamp;
@@ -313,4 +314,43 @@ fn what_is_left_is_written_down_with_the_reason() {
     // Without a model there is still something to do, and a line about it.
     dream(&house.home, None, day(6)).expect("a dream");
     assert_eq!(house.ended(), "ended");
+}
+
+#[cfg_attr(any(), bloomery("MUNINN-LIBRARIAN-DREAM-005"))]
+#[test]
+fn a_month_that_is_left_or_a_merge_gives_nothing_away() {
+    let house = House::new();
+    house.say(1, &GARDEN, Level::Private);
+    house.say(1, &["The pump is heavy"], Level::Open);
+    house.say(1, &["Garden pump is red"], Level::Open);
+    let model = Standin::new(Mood::Good, 1_000_000);
+    house.dream(&model, 3).expect("a dream");
+    let proposed = |clearance| {
+        let shown = house.read("p_robin", clearance);
+        let items = shown.into_iter().flat_map(|one| one.items);
+        let states = items.filter_map(|seen| match seen {
+            Seen::Proposal(_, p) => Some(p.state),
+            _ => None,
+        });
+        states.collect::<Vec<_>>()
+    };
+    assert_eq!(proposed(Level::Private), [State::Open]);
+    let lock = house.home.lock().expect("the lock");
+    for proposal in proposals(&lock, "p_robin").expect("proposals") {
+        accept(&lock, &proposal.id, "p_robin", day(4)).expect("one page");
+    }
+    drop(lock);
+    assert_eq!(proposed(Level::Private), [State::Accepted]);
+    assert_eq!(proposed(Level::Open), []);
+
+    // The limit is reached before anything is asked about the month.
+    let poor = Standin::new(Mood::Good, 0);
+    house.dream(&poor, 40).expect("a dream");
+    let left = |clearance| {
+        let shown = house.read("p_robin", clearance);
+        let mut items = shown.iter().flat_map(|one| &one.items);
+        items.any(|seen| matches!(seen, Seen::Other(Item::LeftPeriod(..))))
+    };
+    assert!(left(Level::Private));
+    assert!(!left(Level::Open));
 }

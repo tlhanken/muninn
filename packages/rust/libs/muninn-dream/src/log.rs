@@ -22,7 +22,7 @@ const ANSWER: &str = "the answer of the model made no sense";
 pub struct Record {
     /// When it began.
     pub at: Timestamp,
-    /// The model, when it was asked about this space.
+    /// The model, if there was one.
     pub asked: Option<Asked>,
     /// What was done and left.
     pub items: Vec<Item>,
@@ -201,10 +201,11 @@ pub(crate) fn write(
         if items.is_empty() && used == Usage::default() {
             continue;
         }
-        let asked = model.filter(|_| used != Usage::default());
         let record = Record {
             at: now,
-            asked: asked.map(|model| Asked {
+            // Also when nothing was asked, because it tells who may read
+            // about what is left.
+            asked: model.map(|model| Asked {
                 model: model.name().to_owned(),
                 clearance: model.clearance(),
                 used,

@@ -46,7 +46,16 @@ pub fn purge(home: &Locked<'_>, secret: &str, by: &str, now: Timestamp) -> Resul
         git::rewrite(&folder, |path, bytes| {
             let cleaned = clean(path, bytes, secret);
             if forms::names(path, secret) {
-                named.borrow_mut().insert(path.to_owned());
+                let name = folder.join(path);
+                named
+                    .borrow_mut()
+                    .insert(format!("the name of {}", name.display()));
+            }
+            if forms::links(cleaned.as_deref().unwrap_or(bytes), secret) {
+                let file = folder.join(path);
+                named
+                    .borrow_mut()
+                    .insert(format!("a link in {}", file.display()));
             }
             hidden.set(hidden.get() || cleaned.is_some());
             cleaned
@@ -59,10 +68,7 @@ pub fn purge(home: &Locked<'_>, secret: &str, by: &str, now: Timestamp) -> Resul
                     .push(format!("remote of {}", folder.display()));
             }
         }
-        let named = named.into_inner().into_iter();
-        purged
-            .unreachable
-            .extend(named.map(|path| format!("the name of {}", folder.join(path).display())));
+        purged.unreachable.extend(named.into_inner());
         purged.files += found;
     }
     for target in backup::backups(home)? {

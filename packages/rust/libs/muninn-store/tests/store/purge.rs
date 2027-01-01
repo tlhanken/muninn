@@ -134,6 +134,8 @@ fn a_purge_finds_every_way_of_writing_it() {
     fs::write(&page, forms.join("\n")).expect("a file");
     let named = space.path().join("blue-kestrel-42-moss-fern.md");
     fs::write(&named, "a page").expect("a file");
+    let linking = space.path().join("other.md");
+    fs::write(&linking, "- knows [[blue-kestrel-42-moss-fern]]").expect("a file");
     end(&household.lock(), &talk, at(1)).expect("ended");
     let purged = purge(&household.lock(), secret, "p_robin", at(4)).expect("purged");
     let text = fs::read_to_string(&page).expect("a file");
@@ -141,6 +143,9 @@ fn a_purge_finds_every_way_of_writing_it() {
     assert_eq!(text, kept);
     assert_eq!(
         purged.unreachable,
-        [format!("the name of {}", named.display())]
+        [
+            format!("a link in {}", linking.display()),
+            format!("the name of {}", named.display()),
+        ]
     );
 }
