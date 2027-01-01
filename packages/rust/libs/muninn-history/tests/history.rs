@@ -2,7 +2,7 @@
 
 use std::fs;
 
-use muninn_catalog::{correct, forget};
+use muninn_catalog::{confirm, correct, forget};
 use muninn_format::FactDate;
 use muninn_history::{Past, timeline};
 use muninn_index::{Engine, Index};
@@ -196,4 +196,44 @@ fn a_mistake_was_never_true() {
     let all = desk.ask(&who, "Sam", None);
     assert_eq!(all[1].fact.since.as_deref(), Some("2025-03"));
     assert_eq!(all.len(), 3);
+}
+
+#[cfg_attr(any(), bloomery("MUNINN-RECALL-HISTORY-003"))]
+#[test]
+fn a_forgotten_mistake_keeps_its_dates() {
+    let desk = moved(Level::Private);
+    let lock = desk.home.lock().expect("the lock");
+    let text = "lives in Oslo, in the east";
+    correct(&lock, "f_new", text, "p_robin", at(3)).expect("corrected");
+    forget(&lock, &["f_new".to_owned()], "p_robin", at(4)).expect("forgotten");
+    drop(lock);
+    let all = desk.ask(&visit(&BOTH, Level::Private), "Sam", None);
+    let past = all.iter().find(|past| past.fact.text == text);
+    let past = past.expect("the correction");
+    assert_eq!(
+        (&past.fact.since, past.learned.as_str()),
+        (&None, "2026-10-21")
+    );
+}
+
+#[cfg_attr(any(), bloomery("MUNINN-RECALL-HISTORY-004"))]
+#[test]
+fn a_change_that_was_confirmed_is_no_correction() {
+    let desk = Desk::new();
+    let first = desk.say("I live in Oslo", Level::Private);
+    let second = desk.say("I lived in Bergen. Oslo is home.", Level::Private);
+    // Oslo was heard twice, the second time where Bergen was heard too.
+    let twice = format!("{first},{second}");
+    let ended = "since:2020 until:2025-03 replaced_by:f_new";
+    let new = line("f_new", "lives in Oslo", "", &twice);
+    let old = line("f_old", "lives in Bergen", ended, &second);
+    desk.page("Sam", &new, "", &old);
+    let who = visit(&BOTH, Level::Private);
+    let before = desk.ask(&who, "Sam", None);
+    let lock = desk.home.lock().expect("the lock");
+    confirm(&lock, &["f_new".to_owned()], "p_robin", at(3)).expect("confirmed");
+    drop(lock);
+    let after = desk.ask(&who, "Sam", None);
+    assert_eq!((before.len(), after.len()), (2, 2));
+    assert!(after.iter().any(|past| past.fact.since.is_none()));
 }

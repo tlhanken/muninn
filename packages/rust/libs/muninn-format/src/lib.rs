@@ -5,6 +5,7 @@
 //! works on text and never touches the file system.
 
 mod check;
+mod correction;
 mod date;
 mod error;
 mod fact;
@@ -17,6 +18,7 @@ mod relation;
 mod statement;
 
 pub use check::{Finding, Severity, check};
+pub use correction::correction_id;
 pub use date::FactDate;
 pub use error::{LineError, PageError};
 pub use fact::Fact;

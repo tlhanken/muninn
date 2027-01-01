@@ -1608,6 +1608,7 @@ name = "muninn-format"
 version = "0.1.0"
 dependencies = [
  "muninn-vocab",
+ "sha2",
 ]
 
 [[package]]

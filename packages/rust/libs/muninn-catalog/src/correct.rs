@@ -1,11 +1,10 @@
 //! A person says what a fact should have said.
 
 use muninn_disk::git;
-use muninn_format::{Fact, FactDate, Labels};
+use muninn_format::{Fact, FactDate, Labels, correction_id};
 use muninn_store::{Error, Locked, NewEntry, Result, Space, Visit, end, save};
 use muninn_transcript::{Entry, Timestamp};
 use muninn_vocab::{Confidence, Flag, Keep, Level, Origin, Trust, Via};
-use sha2::{Digest, Sha256};
 
 use crate::confirm::own_spaces;
 use crate::shelf::Shelf;
@@ -142,8 +141,7 @@ fn file(
     let unwritable = |why: String| Error::Refused("Unwritable", why);
     let learned = FactDate::parse(&now.date());
     let learned = learned.ok_or_else(|| unwritable("today has no date".to_owned()))?;
-    let digest = Sha256::digest(format!("{place}|{}|{text}", old.id()).as_bytes());
-    let digest: String = digest.iter().take(5).map(|b| format!("{b:02x}")).collect();
+    let id = correction_id(&place, old.id(), text);
     let mut ev = vec![place];
     ev.extend(old.labels().ev.iter().cloned());
     let labels = Labels {
@@ -162,6 +160,6 @@ fn file(
         keep: old.labels().keep.map(|_| Keep::Pinned),
         flag: None,
     };
-    let fact = Fact::new(format!("f_{digest}"), text.trim(), labels);
+    let fact = Fact::new(id, text.trim(), labels);
     fact.map_err(|error| unwritable(error.to_string()))
 }

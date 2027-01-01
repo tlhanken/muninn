@@ -7,10 +7,10 @@ mod span;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use muninn_format::{FactDate, Folder, Labels, Page, Statement};
+use muninn_format::{FactDate, Folder, Page, Statement, correction_id};
 use muninn_index::{Access, FactHit, Index, Mode, Table, access};
 use muninn_store::{Locked, Result, Space, Visit};
-use muninn_vocab::{Confidence, Flag, Keep, Level};
+use muninn_vocab::{Flag, Keep, Level};
 
 use span::{Span, Then};
 
@@ -116,14 +116,14 @@ impl Shelf<'_> {
             let Some(next) = by_id.get(id).filter(|_| passed.insert(id)) else {
                 return Ok(None);
             };
-            let corrected = later == labels && corrects(&next.labels, labels);
+            let corrected = later == labels && corrects(next, statement);
             if corrected || self.visible(next)?.is_none() {
                 return Ok(None);
             }
             later = &next.labels;
         }
         let mut span = Span::of(labels);
-        self.take_over(statement, &mut span);
+        self.take_over(statement, &mut span)?;
         let sure = match on.map_or(Then::Yes, |day| span.at(day)) {
             Then::Yes => true,
             Then::Maybe => false,
@@ -162,25 +162,31 @@ impl Shelf<'_> {
         self.index.sources(self.access, space, &statement.labels)
     }
 
-    /// Gives a correction the time of what it corrects. That rests on part of
-    /// the same evidence, so whoever sees the correction may know it.
-    fn take_over(&self, statement: &Statement, span: &mut Span) {
-        let (mut id, mut labels) = (&statement.id, &statement.labels);
+    /// Gives a correction the time of what it corrects, unless that is hidden
+    /// or forgotten.
+    fn take_over(&self, statement: &Statement, span: &mut Span) -> Result<()> {
+        let mut new = statement;
         let mut passed = BTreeSet::new();
-        while span.since.is_none() && passed.insert(id) {
-            let old = self.statements.iter().find(|old| {
-                old.labels.replaced_by.as_ref() == Some(id) && corrects(labels, &old.labels)
-            });
-            let Some(old) = old else { return };
+        while span.since.is_none() && passed.insert(&new.id) {
+            let old = self
+                .statements
+                .iter()
+                .find(|old| old.labels.replaced_by.as_ref() == Some(&new.id) && corrects(new, old));
+            let Some(old) = old else { break };
+            if self.visible(old)?.is_none() {
+                break;
+            }
             span.since = old.labels.since;
             span.learned = old.labels.learned;
-            (id, labels) = (&old.id, &old.labels);
+            new = old;
         }
+        Ok(())
     }
 }
 
-/// Whether a person wrote the new words as a correction. Those rest on their
-/// own entry and then on everything that the old ones rested on.
-fn corrects(new: &Labels, old: &Labels) -> bool {
-    new.conf == Confidence::Confirmed && new.ev.get(1..=old.ev.len()) == Some(&old.ev[..])
+/// Whether a person wrote the new words as a correction. Their own entry comes
+/// first in what such a fact rests on.
+fn corrects(new: &Statement, old: &Statement) -> bool {
+    let place = new.labels.ev.first();
+    place.is_some_and(|place| correction_id(place, &old.id, &new.text) == new.id)
 }

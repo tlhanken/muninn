@@ -6,4 +6,4 @@ A date on a page can be a year, a month, a day, or about one of these. So the an
 
 The rules about who may see what are those of search, asked of the same one place. What was replaced is left out as well when its replacement is hidden, because its end would show that something happened. Forgotten facts are never told, and neither is a fact that one of them replaced.
 
-A person who corrects a fact says that it was wrong. So the old words are not part of the past, and the new ones count from the time of the old ones. A correction is known by what it rests on: its own entry, and then everything the old fact rested on. What an agent is told is recorded like the results of a search.
+A person who corrects a fact says that it was wrong. So the old words are not part of the past, and the new ones count from the time of the old ones. A correction is known by its ID, which is worked out from where it was said, the old ID and the new words. So a fact that merely changed never passes for one, whatever it rests on. When the old fact is forgotten, its dates are not passed on. What an agent is told is recorded like the results of a search.
