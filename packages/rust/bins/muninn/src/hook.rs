@@ -1,156 +1,142 @@
-//! `muninn hook`: one JSON request, one JSON answer.
+//! `muninn hook`: one JSON request on each line, one JSON answer for each.
 //!
 //! This is for programs that see the conversation itself, such as the Hermes
-//! adapter. They are believed when they say who typed something, so an agent
-//! must never be given this command.
+//! adapter. They are believed when they say who is present and who typed
+//! something, so an agent must never be given this command.
 
 use std::collections::BTreeSet;
 
-use muninn_agent::Memory;
-use muninn_by_hand::offered_json;
-use muninn_index::Mode;
-use muninn_store::{Error, Home, NewEntry, Visit, end, save};
-use muninn_transcript::Timestamp;
-use muninn_vocab::{Level, Origin};
+use muninn_agent::{Memory, Server};
+use muninn_store::{Error, Home, Visit, end, settle};
+use muninn_vocab::Level;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::args::Args;
 use crate::{Failure, Streams, now};
 
+/// The tool that only writes, so it works even when the search is broken.
+const SAVE: &str = "save_messages";
+
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase", deny_unknown_fields)]
 enum Request {
-    Save {
+    /// Use one of the tools that agents have.
+    Call {
         session: String,
         people: BTreeSet<String>,
-        messages: Vec<Message>,
-    },
-    Recall {
-        session: String,
-        people: BTreeSet<String>,
+        agent: String,
         clearance: Option<String>,
-        question: String,
-        limit: Option<usize>,
-        /// Also return untrusted entries, because the agent asked.
+        tool: String,
         #[serde(default)]
-        untrusted: bool,
+        arguments: Value,
     },
+    /// The conversation is over.
     End {
         session: String,
         people: BTreeSet<String>,
     },
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Message {
-    by: String,
-    text: String,
-    source: Option<String>,
-    level: Option<String>,
-    at: Option<String>,
-    key: Option<String>,
-}
-
 pub(crate) fn run(args: &Args, streams: &mut Streams<'_>) -> Result<u8, Failure> {
-    let mut text = String::new();
-    streams.input.read_to_string(&mut text)?;
-    let answer = args.home().and_then(|home| Ok(answer(&home, &text)?));
-    let (status, answer) = match answer {
-        Ok(answer) => (0, answer),
-        Err(Failure::Store(error)) => {
-            // A client may send a request again only when the request itself
-            // was fine.
-            let retry = !matches!(error, Error::Refused(..));
-            let message = error.to_string();
-            let error = json!({"code": error.code(), "message": message, "retry": retry});
-            (1, json!({"ok": false, "error": error}))
-        }
-        Err(failure) => return Err(failure),
+    let mut hook = Hook {
+        home: args.home()?,
+        memory: None,
     };
-    writeln!(streams.out, "{answer}")?;
-    Ok(status)
+    let mut status = 0;
+    let mut line = String::new();
+    loop {
+        line.clear();
+        if streams.input.read_line(&mut line)? == 0 {
+            return Ok(status);
+        }
+        if line.trim().is_empty() {
+            continue;
+        }
+        let answer = hook.answer(&line).unwrap_or_else(|error| {
+            status = 1;
+            let (code, message) = (error.code(), error.to_string());
+            json!({"ok": false, "error": {"code": code, "message": message, "retry": error.may_pass()}})
+        });
+        writeln!(streams.out, "{answer}")?;
+        streams.out.flush()?;
+    }
 }
 
-fn answer(home: &Home, text: &str) -> Result<Value, Error> {
-    let request = serde_json::from_str(text)
-        .map_err(|error| Error::Refused("InvalidRequest", error.to_string()))?;
-    match request {
-        Request::Save {
-            session,
-            people,
-            messages,
-        } => {
-            let visit = visit(session, people, None)?;
-            let messages: Result<Vec<_>, _> = messages.into_iter().map(entry).collect();
-            let saved = save(&home.lock()?, &visit, messages?, now())?;
-            Ok(json!({
-                "ok": true,
-                "stored": saved.stored,
-                "duplicates": saved.duplicates,
-                "secrets": saved.secrets,
-            }))
+struct Hook {
+    home: Home,
+    /// Opened by the first request that searches, because loading a model
+    /// takes a moment.
+    memory: Option<Memory>,
+}
+
+impl Hook {
+    fn answer(&mut self, line: &str) -> Result<Value, Error> {
+        let request = serde_json::from_str(line)
+            .map_err(|error| Error::Refused("InvalidRequest", error.to_string()))?;
+        match request {
+            Request::Call {
+                session,
+                people,
+                agent,
+                clearance,
+                tool,
+                arguments,
+            } => {
+                if !agent.starts_with("a_") || !people.contains(&agent) {
+                    let message = format!("`{agent}` should be an agent that is present");
+                    return Err(Error::Refused("NotAnAgent", message));
+                }
+                let server = Server {
+                    memory: self.memory(&tool)?,
+                    visit: visit(session, people, clearance.as_deref())?,
+                    agent,
+                    vouched: true,
+                    sandboxed: false,
+                };
+                let params = json!({"name": tool, "arguments": arguments});
+                let result = server.use_tool(&params).map_err(|fault| {
+                    Error::Refused("InvalidRequest", fault.message().to_owned())
+                })??;
+                Ok(json!({"ok": true, "result": result}))
+            }
+            Request::End { session, people } => {
+                let home = self.home.lock()?;
+                let closed = end(&home, &visit(session, people, None)?, now())?;
+                // Others may have stopped without saying goodbye.
+                settle(&home, now())?;
+                Ok(json!({"ok": true, "closed": closed}))
+            }
         }
-        Request::Recall {
-            session,
-            people,
-            clearance,
-            question,
-            limit,
-            untrusted,
-        } => {
-            let mode = if untrusted {
-                Mode::Search
-            } else {
-                Mode::Automatic
-            };
-            let visit = visit(session, people, clearance)?;
-            // Loading a model takes a moment, so the home is locked after it.
-            let memory = Memory::open(home.clone())?;
-            let home = home.lock()?;
-            let index = memory.index(&home)?;
-            let limit = limit.unwrap_or(5);
-            let found = index.recall(&home, &visit, &question, limit, mode, now())?;
-            let mut answer = offered_json(&found);
-            answer["ok"] = json!(true);
-            Ok(answer)
+    }
+
+    fn memory(&mut self, tool: &str) -> Result<Memory, Error> {
+        if let Some(memory) = &self.memory {
+            return Ok(memory.clone());
         }
-        Request::End { session, people } => {
-            let closed = end(&home.lock()?, &visit(session, people, None)?, now())?;
-            Ok(json!({"ok": true, "closed": closed}))
+        if tool == SAVE {
+            return Ok(Memory::without_search(self.home.clone()));
         }
+        let memory = Memory::open(self.home.clone())?;
+        self.memory = Some(memory.clone());
+        Ok(memory)
     }
 }
 
 fn visit(
     session: String,
     people: BTreeSet<String>,
-    clearance: Option<String>,
+    clearance: Option<&str>,
 ) -> Result<Visit, Error> {
-    let clearance = word(clearance, Level::parse)?.unwrap_or(Level::Open);
+    let clearance = match clearance {
+        None => Level::Open,
+        Some(word) => Level::parse(word).ok_or_else(|| {
+            Error::Refused("InvalidRequest", format!("cannot read `{word}`"))
+        })?,
+    };
     Ok(Visit {
         session,
         people,
         clearance,
     })
-}
-
-fn entry(message: Message) -> Result<NewEntry, Error> {
-    Ok(NewEntry {
-        by: message.by,
-        text: message.text,
-        origin: word(message.source, Origin::parse)?,
-        level: word(message.level, Level::parse)?,
-        at: word(message.at, Timestamp::parse)?,
-        key: message.key,
-    })
-}
-
-fn word<T>(word: Option<String>, parse: fn(&str) -> Option<T>) -> Result<Option<T>, Error> {
-    let Some(word) = word else {
-        return Ok(None);
-    };
-    let unknown = || Error::Refused("InvalidRequest", format!("cannot read `{word}`"));
-    parse(&word).map(Some).ok_or_else(unknown)
 }

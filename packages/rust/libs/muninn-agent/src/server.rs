@@ -29,6 +29,8 @@ pub const CURRENT: &str = "2026-07-28";
 pub const OLDER: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 /// Where a request names its version.
 pub const VERSION_KEY: &str = "io.modelcontextprotocol/protocolVersion";
+/// Whether a tool that failed may work if it is used again in the same way.
+const RETRY_KEY: &str = "muninn/retry";
 const SERVER_KEY: &str = "io.modelcontextprotocol/serverInfo";
 /// The most results one search can ask for.
 pub(crate) const MOST: u64 = 20;
@@ -91,6 +93,11 @@ impl Fault {
             message: message.into(),
             data: None,
         }
+    }
+
+    /// What is wrong, in words.
+    pub fn message(&self) -> &str {
+        &self.message
     }
 
     /// The client speaks a version that is not one of ours.
@@ -203,6 +210,23 @@ impl Server {
     }
 
     fn tool(&self, params: &Value) -> Result<Value, Fault> {
+        // The agent should see why a tool failed, so this is not a fault.
+        Ok(match self.use_tool(params)? {
+            Ok(value) => json!({
+                "content": [{"type": "text", "text": value.to_string()}],
+                "isError": false,
+            }),
+            Err(error) => json!({
+                "content": [{"type": "text", "text": error.to_string()}],
+                "isError": true,
+                "_meta": {RETRY_KEY: error.may_pass()},
+            }),
+        })
+    }
+
+    /// Uses a tool, given its `name` and `arguments`. The outer error says
+    /// what is wrong with the request, and the inner one why the tool failed.
+    pub fn use_tool(&self, params: &Value) -> Result<Result<Value, Error>, Fault> {
         let name = params
             .get("name")
             .and_then(Value::as_str)
@@ -272,17 +296,7 @@ impl Server {
             "report_used" => self.used(&texts(params, "ids")?),
             _ => self.skill(name, params)?,
         };
-        // The agent should see why a tool failed, so this is not a fault.
-        Ok(match result {
-            Ok(value) => json!({
-                "content": [{"type": "text", "text": value.to_string()}],
-                "isError": false,
-            }),
-            Err(error) => json!({
-                "content": [{"type": "text", "text": error.to_string()}],
-                "isError": true,
-            }),
-        })
+        Ok(result)
     }
 
     fn skill(&self, tool: &str, params: &Value) -> Result<Result<Value, Error>, Fault> {
@@ -429,7 +443,7 @@ pub fn reply(id: &Value, result: Result<Value, Fault>) -> Value {
         Ok(mut result) => {
             // Required since 2026-07-28. Older clients ignore both.
             result["resultType"] = json!("complete");
-            result["_meta"] = json!({SERVER_KEY: server_info()});
+            result["_meta"][SERVER_KEY] = server_info();
             json!({"jsonrpc": "2.0", "id": id, "result": result})
         }
         Err(fault) => {

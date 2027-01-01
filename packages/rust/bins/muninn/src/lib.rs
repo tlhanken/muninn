@@ -104,7 +104,8 @@ Agents and models
                                        Serve one agent over standard input and output. With
                                        --vouch it is believed about what a person typed
   serve --socket PATH --gate-user USER Serve every agent that comes through Gate
-  hook                                 Answer one JSON request from a trusted program
+  hook                                 Answer JSON requests from a trusted program, one on
+                                       each line, until it has gone
 
 Look after it
   verify                               Name entries that were lost or changed

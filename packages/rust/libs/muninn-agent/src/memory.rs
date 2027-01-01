@@ -53,6 +53,15 @@ impl Memory {
         })
     }
 
+    /// A home that is only written to. Starts nothing, and searches by words.
+    pub fn without_search(home: Home) -> Self {
+        Self {
+            home,
+            meaning: None,
+            qmd: None,
+        }
+    }
+
     /// The index, brought up to date with the files.
     pub fn index(&self, home: &Locked<'_>) -> Result<Index<'_>, Error> {
         let engine = match (self.qmd.as_deref(), self.meaning.as_deref()) {

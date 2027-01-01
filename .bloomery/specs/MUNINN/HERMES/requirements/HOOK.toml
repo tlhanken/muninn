@@ -6,7 +6,7 @@ id = "MUNINN-HERMES-HOOK-001"
 title = "Turns are saved and recalled"
 manual = false
 design = "design/hook.md"
-ears = { type = "event", trigger = "a trusted program sends a request", system = "hook", action = "save the turn once or return the trusted entries that match" }
+ears = { type = "event", trigger = "a trusted program uses one of the tools", system = "hook", action = "answer as that tool does, and believe the program about who is present and who typed something" }
 
 [[requirements]]
 id = "MUNINN-HERMES-HOOK-002"
@@ -14,3 +14,10 @@ title = "Errors say whether to try again"
 manual = false
 design = "design/hook.md"
 ears = { type = "unwanted_behavior", trigger = "a request fails", system = "hook", action = "say whether sending it again can help" }
+
+[[requirements]]
+id = "MUNINN-HERMES-HOOK-003"
+title = "One process answers many requests"
+manual = false
+design = "design/hook.md"
+ears = { type = "event", trigger = "more requests follow", system = "hook", action = "answer each on a line of its own, also after one that failed" }

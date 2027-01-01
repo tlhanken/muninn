@@ -37,6 +37,11 @@ impl Error {
             Self::Refused(code, _) => code,
         }
     }
+
+    /// Whether the same request may work later. What breaks a rule never does.
+    pub const fn may_pass(&self) -> bool {
+        !matches!(self, Self::Refused(..))
+    }
 }
 
 impl fmt::Display for Error {

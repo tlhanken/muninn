@@ -1,5 +1,9 @@
 name: muninn
-version: 0.1.0
-description: "Plain-text memory. Saves each turn and offers what was said before."
-hooks:
-  - on_session_end
+version: 0.2.0
+description: "Plain-text memory. Saves each turn, and offers what was said before."
+provides_tools:
+  - muninn_finish_reminder
+  - muninn_keep
+  - muninn_remind
+  - muninn_search
+  - muninn_timeline
